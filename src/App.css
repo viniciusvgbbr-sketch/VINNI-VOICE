@@ -3591,3 +3591,114 @@ main.app:has(> .dashboard) > .footer {
   }
   .room-card-top { display: flex; }
 }
+/* VINNI VOICE — ajuste final de altura para desktop 1920x1080 */
+@media (min-width: 851px) {
+  .app:has(> .dashboard) {
+    height: 100dvh !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .app:has(> .dashboard) > .topbar {
+    flex: 0 0 64px !important;
+    min-height: 64px !important;
+  }
+
+  .app:has(> .dashboard) > .dashboard {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: hidden !important;
+    padding: 14px 0 10px !important;
+    margin: 0 !important;
+  }
+
+  .dashboard-heading {
+    margin-bottom: 12px !important;
+    min-height: 62px;
+  }
+
+  .dashboard-heading .hero-tag { margin-bottom: 4px !important; }
+  .dashboard-heading h1 { font-size: 30px !important; line-height: 1.1 !important; }
+  .dashboard-heading p { margin-top: 4px !important; font-size: 14px !important; }
+  .player-badge { padding: 7px 11px !important; }
+  .player-badge > span { width: 30px !important; height: 30px !important; }
+
+  .dashboard-message {
+    min-height: 32px !important;
+    padding: 5px 11px !important;
+    margin-bottom: 10px !important;
+    font-size: 12px !important;
+  }
+
+  .room-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 14px !important;
+  }
+
+  .action-card {
+    padding: 13px 17px !important;
+    min-height: 0 !important;
+    border-radius: 10px !important;
+  }
+
+  .action-icon {
+    float: left;
+    width: 30px !important;
+    height: 30px !important;
+    margin: 0 10px 5px 0 !important;
+    font-size: 19px !important;
+  }
+
+  .action-card h2 { padding-top: 2px; font-size: 15px !important; line-height: 1.2 !important; }
+  .action-card > p { clear: both; margin: 5px 0 8px !important; font-size: 12px !important; }
+  .action-card form { gap: 5px !important; }
+  .action-card label { gap: 3px !important; font-size: 9px !important; line-height: 1.1 !important; }
+  .action-card input,
+  .action-card select { height: 32px !important; min-height: 32px !important; padding: 0 10px !important; font-size: 13px !important; }
+  .action-card .main-button { min-height: 34px !important; margin-top: 2px !important; font-size: 10px !important; }
+  .action-note { margin-top: 5px !important; font-size: 8px !important; }
+
+  .rooms-section { margin-top: 14px !important; }
+  .section-heading { margin-bottom: 8px !important; }
+  .section-heading .hero-tag { margin-bottom: 2px !important; }
+  .section-heading h2 { font-size: 17px !important; }
+  .refresh-button { padding: 7px 11px !important; font-size: 9px !important; }
+
+  .rooms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  .room-card {
+    display: grid !important;
+    grid-template-columns: 34px minmax(95px, 1fr) minmax(145px, 0.9fr) minmax(105px, auto) !important;
+    grid-template-rows: repeat(3, auto) !important;
+    align-items: center !important;
+    gap: 3px 9px !important;
+    min-width: 0 !important;
+    padding: 8px 10px !important;
+    border-radius: 8px !important;
+  }
+  .room-card-top { display: contents !important; }
+  .room-symbol { grid-column: 1 !important; grid-row: 1 / 4 !important; width: 30px !important; height: 30px !important; }
+  .room-card h3 { grid-column: 2 !important; grid-row: 1 !important; margin: 0 !important; font-size: 13px !important; }
+  .room-details { grid-column: 2 !important; grid-row: 2 !important; margin: 0 !important; font-size: 8px !important; }
+  .room-online-status { grid-column: 2 !important; grid-row: 3 !important; margin: 0 !important; font-size: 8px !important; }
+  .room-private { grid-column: 4 !important; grid-row: 1 !important; justify-self: end !important; font-size: 8px !important; }
+  .room-card .invite-code { grid-column: 3 !important; grid-row: 1 / 4 !important; min-width: 0 !important; margin: 0 !important; padding: 5px 7px !important; }
+  .room-card .invite-code small { font-size: 7px !important; }
+  .room-card .invite-code strong { font-size: 11px !important; }
+  .room-card .copy-button { padding: 5px 6px !important; font-size: 7px !important; }
+  .room-card > .main-button { grid-column: 4 !important; grid-row: 2 !important; min-height: 27px !important; margin: 0 !important; padding: 4px 6px !important; font-size: 8px !important; }
+  .room-card > .delete-room-button { grid-column: 4 !important; grid-row: 3 !important; margin: 0 !important; padding: 3px !important; font-size: 7px !important; }
+
+  .empty-rooms { min-height: 72px !important; padding: 8px !important; }
+  .app:has(> .dashboard) > .footer { flex: 0 0 34px !important; min-height: 34px !important; }
+}
+
+@media (min-width: 851px) and (max-height: 900px) {
+  .app:has(> .dashboard) > .topbar { flex-basis: 58px !important; min-height: 58px !important; }
+  .app:has(> .dashboard) > .dashboard { padding-top: 8px !important; padding-bottom: 6px !important; }
+  .dashboard-heading { margin-bottom: 8px !important; }
+  .rooms-section { margin-top: 9px !important; }
+  .app:has(> .dashboard) > .footer { flex-basis: 28px !important; min-height: 28px !important; }
+}
