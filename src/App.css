@@ -3108,3 +3108,474 @@ main.app:has(> .dashboard) > .footer {
 .rooms-section {
   margin-top: 25px !important;
 }
+/* =====================================================
+   VINNI VOICE — PAINEL INICIAL (LAYOUT APROVADO)
+   Ajustes somente visuais; mantém os componentes e fluxos.
+   ===================================================== */
+@media (min-width: 851px) {
+  .app:has(> .dashboard) {
+    height: 100dvh;
+    min-height: 650px;
+    overflow: hidden;
+  }
+
+  .app:has(> .dashboard) > .topbar {
+    min-height: 76px;
+    flex: 0 0 76px;
+  }
+
+  .app:has(> .dashboard) > .dashboard {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    padding: 22px 0 20px !important;
+    scrollbar-width: thin;
+    scrollbar-color: #71303a #111;
+  }
+
+  .app:has(> .dashboard) > .footer {
+    min-height: 48px;
+    flex: 0 0 48px;
+  }
+
+  .dashboard-heading {
+    margin-bottom: 18px !important;
+  }
+
+  .dashboard-heading .hero-tag {
+    margin-bottom: 7px !important;
+    font-size: 9px;
+  }
+
+  .dashboard-heading h1 {
+    font-size: clamp(25px, 2.4vw, 34px) !important;
+    line-height: 1.15;
+  }
+
+  .dashboard-heading p {
+    margin-top: 6px !important;
+    font-size: 14px !important;
+  }
+
+  .player-badge {
+    padding: 9px 14px !important;
+  }
+
+  .player-badge > span {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  .dashboard-message {
+    padding: 9px 13px !important;
+    margin-bottom: 14px !important;
+    font-size: 13px !important;
+  }
+
+  .room-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px !important;
+  }
+
+  .action-card {
+    min-height: 0 !important;
+    padding: 18px 20px !important;
+    border-radius: 11px !important;
+  }
+
+  .action-icon {
+    width: 36px !important;
+    height: 36px !important;
+    margin-bottom: 10px !important;
+    font-size: 21px !important;
+  }
+
+  .action-card h2 {
+    margin: 0 !important;
+    font-size: 14px !important;
+    line-height: 1.25 !important;
+  }
+
+  .action-card > p {
+    margin: 6px 0 12px !important;
+    font-size: 12px !important;
+    line-height: 1.35 !important;
+  }
+
+  .action-card form {
+    gap: 8px !important;
+  }
+
+  .action-card label {
+    gap: 5px !important;
+    font-size: 10px !important;
+  }
+
+  .action-card input,
+  .action-card select {
+    height: 38px !important;
+    min-height: 38px;
+    padding: 0 11px !important;
+    font-size: 13px !important;
+  }
+
+  .action-card .main-button {
+    min-height: 40px !important;
+    margin-top: 3px !important;
+    font-size: 11px !important;
+  }
+
+  .action-note {
+    margin-top: 8px !important;
+    font-size: 9px !important;
+  }
+
+  .rooms-section {
+    margin-top: 22px !important;
+  }
+
+  .section-heading {
+    margin-bottom: 11px !important;
+  }
+
+  .section-heading .hero-tag {
+    margin-bottom: 4px !important;
+    font-size: 9px !important;
+  }
+
+  .section-heading h2 {
+    font-size: 15px !important;
+  }
+
+  .refresh-button {
+    padding: 8px 12px !important;
+    font-size: 9px !important;
+  }
+
+  .empty-rooms {
+    min-height: 105px !important;
+    padding: 12px !important;
+    gap: 5px !important;
+  }
+
+  .empty-rooms > span {
+    font-size: 22px !important;
+  }
+
+  .empty-rooms strong {
+    font-size: 11px !important;
+  }
+
+  .empty-rooms p {
+    font-size: 12px !important;
+  }
+
+  .rooms-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px !important;
+  }
+
+  .room-card {
+    padding: 14px !important;
+  }
+
+  .room-symbol {
+    width: 32px !important;
+    height: 32px !important;
+  }
+
+  .room-card h3 {
+    margin-top: 10px !important;
+    font-size: 14px !important;
+  }
+
+  .room-details,
+  .room-online-status {
+    margin-top: 7px !important;
+    font-size: 10px !important;
+  }
+
+  .invite-code {
+    margin-top: 10px !important;
+    padding: 8px 10px !important;
+  }
+
+  .invite-code strong {
+    font-size: 13px !important;
+  }
+
+  .copy-button {
+    padding: 7px 10px !important;
+    font-size: 9px !important;
+  }
+
+  .room-card > .main-button {
+    min-height: 39px !important;
+    margin-top: 9px !important;
+    font-size: 10px !important;
+  }
+
+  .delete-room-button {
+    margin-top: 7px !important;
+    padding: 7px !important;
+  }
+}
+
+@media (max-width: 850px) {
+  .app:has(> .dashboard) {
+    min-height: 100dvh;
+    height: auto;
+    overflow: visible;
+  }
+
+  .app:has(> .dashboard) > .dashboard {
+    max-height: none;
+    overflow: visible;
+    padding: 18px 0 24px !important;
+  }
+}
+
+/* =====================================================
+   VINNI VOICE — PAINEL INICIAL: AJUSTE FINAL DE ALTURA
+   Escopo exclusivo do painel autenticado; não altera a
+   tela interna das salas nem os componentes de login.
+   ===================================================== */
+@media (min-width: 851px) {
+  main.app:has(> .dashboard) {
+    min-height: 100dvh;
+    height: auto;
+    padding-left: clamp(20px, 5.4vw, 88px) !important;
+    padding-right: clamp(20px, 5.4vw, 88px) !important;
+  }
+
+  main.app:has(> .dashboard) > .topbar {
+    min-height: 66px;
+  }
+
+  main.app:has(> .dashboard) > .dashboard {
+    width: 100%;
+    max-width: 1440px;
+    max-height: none;
+    overflow: visible;
+    padding: 18px 0 14px !important;
+  }
+
+  main.app:has(> .dashboard) .dashboard-heading {
+    margin-bottom: 17px;
+    align-items: center;
+  }
+
+  main.app:has(> .dashboard) .dashboard-heading .hero-tag {
+    margin-bottom: 5px;
+    font-size: 9px;
+    letter-spacing: 2.5px;
+  }
+
+  main.app:has(> .dashboard) .dashboard-heading h1 {
+    font-size: clamp(24px, 2.2vw, 32px);
+    line-height: 1.15;
+  }
+
+  main.app:has(> .dashboard) .dashboard-heading p {
+    margin-top: 5px;
+    font-size: 14px;
+  }
+
+  main.app:has(> .dashboard) .player-badge {
+    padding: 8px 13px;
+    gap: 9px;
+  }
+
+  main.app:has(> .dashboard) .player-badge > span {
+    width: 31px;
+    height: 31px;
+    font-size: 17px;
+  }
+
+  main.app:has(> .dashboard) .dashboard-message {
+    min-height: 36px;
+    padding: 7px 12px;
+    margin-bottom: 15px;
+    font-size: 13px;
+  }
+
+  main.app:has(> .dashboard) .room-actions {
+    gap: 16px !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  main.app:has(> .dashboard) .action-card {
+    min-height: 0 !important;
+    padding: 16px 19px !important;
+    border-radius: 10px;
+  }
+
+  main.app:has(> .dashboard) .action-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 8px;
+    font-size: 20px;
+  }
+
+  main.app:has(> .dashboard) .action-card h2 {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+
+  main.app:has(> .dashboard) .action-card > p {
+    margin: 5px 0 10px;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  main.app:has(> .dashboard) .action-card form {
+    gap: 7px;
+  }
+
+  main.app:has(> .dashboard) .action-card label {
+    gap: 4px;
+    font-size: 10px;
+    letter-spacing: 1px;
+  }
+
+  main.app:has(> .dashboard) .action-card input,
+  main.app:has(> .dashboard) .action-card select {
+    height: 34px;
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  main.app:has(> .dashboard) .action-card .main-button {
+    min-height: 36px;
+    margin-top: 2px;
+    font-size: 10px;
+  }
+
+  main.app:has(> .dashboard) .action-note {
+    margin-top: 6px;
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+
+  main.app:has(> .dashboard) .rooms-section {
+    margin-top: 17px !important;
+  }
+
+  main.app:has(> .dashboard) .section-heading {
+    margin-bottom: 9px;
+  }
+
+  main.app:has(> .dashboard) .section-heading .hero-tag {
+    margin-bottom: 3px;
+    font-size: 9px;
+  }
+
+  main.app:has(> .dashboard) .section-heading h2 {
+    font-size: 16px;
+  }
+
+  main.app:has(> .dashboard) .refresh-button {
+    padding: 8px 12px;
+    font-size: 9px;
+  }
+
+  main.app:has(> .dashboard) .rooms-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  main.app:has(> .dashboard) .room-card {
+    padding: 11px 14px;
+    border-radius: 9px;
+  }
+
+  main.app:has(> .dashboard) .room-card-top {
+    align-items: center;
+  }
+
+  main.app:has(> .dashboard) .room-symbol {
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+  }
+
+  main.app:has(> .dashboard) .room-card h3 {
+    margin-top: 7px;
+    font-size: 13px;
+  }
+
+  main.app:has(> .dashboard) .room-details,
+  main.app:has(> .dashboard) .room-online-status {
+    margin-top: 5px;
+    font-size: 9px;
+  }
+
+  main.app:has(> .dashboard) .invite-code {
+    margin-top: 7px;
+    padding: 7px 9px;
+  }
+
+  main.app:has(> .dashboard) .invite-code strong {
+    margin-top: 2px;
+    font-size: 12px;
+  }
+
+  main.app:has(> .dashboard) .copy-button {
+    padding: 6px 9px;
+    font-size: 9px;
+  }
+
+  main.app:has(> .dashboard) .room-card > .main-button {
+    min-height: 34px;
+    margin-top: 7px;
+    font-size: 9px;
+  }
+
+  main.app:has(> .dashboard) .delete-room-button {
+    margin-top: 6px;
+    padding: 6px;
+    font-size: 8px;
+  }
+
+  main.app:has(> .footer) > .footer {
+    min-height: 34px;
+  }
+}
+
+/* Em janelas baixas, reduz mais um pouco sem cortar conteúdo. */
+@media (min-width: 851px) and (max-height: 650px) {
+  main.app:has(> .dashboard) > .topbar {
+    min-height: 54px;
+  }
+
+  main.app:has(> .dashboard) > .dashboard {
+    padding-top: 9px !important;
+    padding-bottom: 8px !important;
+  }
+
+  main.app:has(> .dashboard) .dashboard-heading {
+    margin-bottom: 9px;
+  }
+
+  main.app:has(> .dashboard) .dashboard-message {
+    margin-bottom: 9px;
+  }
+
+  main.app:has(> .dashboard) .action-card {
+    padding: 11px 14px !important;
+  }
+
+  main.app:has(> .dashboard) .rooms-section {
+    margin-top: 10px !important;
+  }
+
+  main.app:has(> .dashboard) .room-card {
+    padding: 8px 11px;
+  }
+
+  main.app:has(> .dashboard) > .footer {
+    min-height: 27px;
+  }
+}

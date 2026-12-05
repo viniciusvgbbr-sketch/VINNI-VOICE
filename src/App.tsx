@@ -816,15 +816,25 @@ useEffect(() => {
 
     async function connectToVoice() {
       try {
-        const { data, error } = await supabase.functions.invoke(
-          'livekit-token',
-          {
-            body: {
-  roomId: activeRoom?.id,
-},
-          }
-        )
+        const { data: sessionData } = await supabase.auth.getSession()
 
+const accessToken = sessionData.session?.access_token
+
+if (!accessToken) {
+  throw new Error('Sua sessão expirou. Faça login novamente.')
+}
+
+const { data, error } = await supabase.functions.invoke(
+  'livekit-token',
+  {
+    body: {
+      roomId: activeRoom?.id,
+    },
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+    },
+  }
+)
         if (error) throw error
 
         if (!data?.token || !data?.serverUrl) {
@@ -844,14 +854,29 @@ useEffect(() => {
         setIsMicEnabled(false)
         updateVoiceParticipants(liveRoom)
       } catch (error: any) {
-        if (!cancelled) {
-          setVoiceStatus('Erro na conexão')
-          setVoiceError(
-            error.message || 'Não foi possível conectar ao áudio.'
-          )
-        }
+  let errorMessage =
+    error?.message || 'Não foi possível conectar ao áudio.'
+
+  try {
+    if (error?.context?.clone) {
+      const responseData = await error.context.clone().json()
+
+      if (responseData?.error) {
+        errorMessage = responseData.error
       }
     }
+  } catch {
+    // Mantém a mensagem original.
+  }
+
+  console.error('Erro detalhado do LiveKit:', error)
+
+  if (!cancelled) {
+    setVoiceStatus('Erro na conexão')
+    setVoiceError(errorMessage)
+  }
+}
+      }
 
     void connectToVoice()
 

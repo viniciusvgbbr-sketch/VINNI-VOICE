@@ -1,0 +1,8 @@
+
+[default]
+description = "Default permissions for the screen sharing plugin"
+permissions = [
+    "allow-request-permission",
+    "allow-start",
+    "allow-stop"
+]
