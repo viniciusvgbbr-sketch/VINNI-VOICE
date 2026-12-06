@@ -6,6 +6,7 @@ import {
   type FormEvent,
 } from 'react'
 import { Room, RoomEvent, Track } from 'livekit-client'
+import { invoke } from '@tauri-apps/api/core'
 import { supabase } from './supabase'
 import './App.css'
 
@@ -921,7 +922,58 @@ const { data, error } = await supabase.functions.invoke(
     }
   }
 
-  // Compartilha ou encerra o compartilhamento da tela com áudio disponível.
+  // O Tauri Android usa MediaProjection nativo; navegador/Windows mantém o LiveKit Web.
+  function isAndroidTauriApp() {
+    return (
+      typeof window !== 'undefined' &&
+      /Android/i.test(navigator.userAgent) &&
+      '__TAURI_INTERNALS__' in window
+    )
+  }
+
+  async function startAndroidScreenShare() {
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+    if (sessionError) throw sessionError
+
+    const accessToken = sessionData.session?.access_token
+    if (!accessToken) {
+      throw new Error('Sua sessão expirou. Faça login novamente.')
+    }
+
+    const permission = await invoke<{ authorized: boolean }>(
+      'plugin:screen-share|request_permission',
+    )
+
+    if (!permission?.authorized) {
+      throw new Error('Permissão de captura de tela não concedida.')
+    }
+
+    const { data, error } = await supabase.functions.invoke('livekit-token', {
+      body: {
+        roomId: activeRoom?.id,
+        purpose: 'screen',
+      },
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    })
+
+    if (error) throw error
+    if (!data?.token || !data?.serverUrl) {
+      throw new Error('O servidor não retornou o token de compartilhamento.')
+    }
+
+    const result = await invoke<{ started: boolean }>('plugin:screen-share|start', {
+      serverUrl: data.serverUrl,
+      token: data.token,
+    })
+
+    if (!result?.started) {
+      throw new Error('O Android não conseguiu iniciar a transmissão da tela.')
+    }
+  }
+
+  // Compartilha ou encerra a tela. Android Tauri usa MediaProjection nativo.
   async function handleToggleScreenShare() {
     const liveRoom = liveKitRoomRef.current
 
@@ -931,6 +983,17 @@ const { data, error } = await supabase.functions.invoke(
     setVoiceError('')
 
     try {
+      if (isAndroidTauriApp()) {
+        if (isScreenSharing) {
+          await invoke<{ stopped: boolean }>('plugin:screen-share|stop')
+          setIsScreenSharing(false)
+        } else {
+          await startAndroidScreenShare()
+          setIsScreenSharing(true)
+        }
+        return
+      }
+
       if (isScreenSharing) {
         await liveRoom.localParticipant.setScreenShareEnabled(false)
         setIsScreenSharing(false)
@@ -948,7 +1011,7 @@ const { data, error } = await supabase.functions.invoke(
         setVoiceError('Compartilhamento cancelado. Nenhuma tela foi compartilhada.')
       } else {
         setVoiceError(
-          error.message || 'Não foi possível iniciar o compartilhamento de tela.',
+          error?.message || 'Não foi possível iniciar o compartilhamento de tela.',
         )
       }
       setIsScreenSharing(false)
@@ -1824,24 +1887,60 @@ const { data, error } = await supabase.functions.invoke(
             </button>
           </form>
 
-          <div className="switch-mode">
-            {isRegister
-              ? 'Já possui uma conta?'
-              : 'Ainda não tem uma conta?'}
+          
+<div className="switch-mode">
+  {isRegister
+    ? 'Já possui uma conta?'
+    : 'Ainda não tem uma conta?'}
 
-            <button
-              onClick={() => {
-                setIsRegister(!isRegister)
-                setMessage('')
-              }}
-            >
-              {isRegister ? 'Fazer login' : 'Criar conta'}
-            </button>
-          </div>
+  <button
+    onClick={() => {
+      setIsRegister(!isRegister)
+      setMessage('')
+    }}
+  >
+    {isRegister ? 'Fazer login' : 'Criar conta'}
+  </button>
+</div>
 
-          <div className="card-footer">
-            VINNI VOICE · CONECTANDO AMIGOS
-          </div>
+<div className="download-apps">
+  <span className="download-apps-title">
+    BAIXE O VINNI VOICE
+  </span>
+
+  <a
+    className="download-app-button download-windows"
+    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/latest/download/vinni-voice_0.1.0_x64-setup.exe"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    <span>🖥️</span>
+    <span>
+      <strong>BAIXAR PARA WINDOWS</strong>
+      <small>Instalador para computador</small>
+    </span>
+    <span className="download-arrow">↓</span>
+  </a>
+
+  <a
+    className="download-app-button download-android"
+    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/latest/download/app-universal-release.apk"
+    target="_blank"
+    rel="noopener noreferrer"
+  >
+    <span>📱</span>
+    <span>
+      <strong>BAIXAR PARA ANDROID</strong>
+      <small>Aplicativo para celular</small>
+    </span>
+    <span className="download-arrow">↓</span>
+  </a>
+</div>
+
+<div className="card-footer">
+  VINNI VOICE · CONECTANDO AMIGOS
+</div>
+
         </div>
       </section>
 
