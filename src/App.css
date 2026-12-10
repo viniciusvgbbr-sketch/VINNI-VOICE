@@ -126,6 +126,23 @@ button:disabled {
   gap: 25px;
 }
 
+.settings-button {
+  background: linear-gradient(145deg, #f22b39, #8c0710);
+  border: 1px solid #f22b39;
+  border-radius: 6px;
+  color: white;
+  padding: 10px 17px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.settings-button:hover {
+  filter: brightness(1.2);
+  box-shadow: 0 0 15px #f22b3940;
+}
 .logout-button,
 .refresh-button {
   background: #ffffff08;
@@ -400,6 +417,20 @@ button:disabled {
   z-index: 1;
 }
 
+.settings-page {
+  flex: 1;
+  width: 100%;
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 55px 0;
+  position: relative;
+  z-index: 1;
+}
+
+.settings-page > .main-button {
+  margin-top: 35px;
+  max-width: 280px;
+}
 .dashboard-heading {
   display: flex;
   justify-content: space-between;
@@ -3775,4 +3806,204 @@ main.app:has(> .dashboard) > .footer {
   transform: translateY(-2px);
   border-color: #35d77c;
   background: rgba(53, 215, 124, 0.13);
+}
+
+/* CONFIGURAÇÕES */
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: settingsFade 0.3s ease;
+}
+
+.settings-card {
+  background: rgba(18, 18, 18, 0.92);
+  border: 1px solid rgba(212, 175, 55, 0.18);
+  border-radius: 14px;
+  padding: 24px;
+  max-width: 850px;
+  width: 100%;
+}
+
+.settings-card h2 {
+  color: #d4af37;
+  font-size: 15px;
+  letter-spacing: 1.5px;
+  margin: 0 0 10px;
+}
+
+.settings-card > p {
+  color: #999;
+  font-size: 13px;
+  margin-bottom: 20px;
+}
+
+.settings-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.settings-option strong {
+  color: #f2f2f2;
+  font-size: 14px;
+}
+
+.settings-option p {
+  color: #929292;
+  font-size: 12px;
+  margin: 6px 0 0;
+}
+
+.shortcut-key {
+  background: #242424;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 7px;
+  padding: 9px 13px;
+  color: #e2c15a;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+font-family: inherit;
+transition: 0.2s ease;
+}
+.shortcut-key:hover {
+  background: #38301b;
+  border-color: #d4af37;
+}
+.settings-coming-soon {
+  color: #999;
+  background: #252525;
+  border-radius: 6px;
+  padding: 8px 11px;
+  font-size: 10px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@keyframes settingsFade {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .settings-card {
+    padding: 18px;
+  }
+
+  .settings-option {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+/* VINNI VOICE — BOTÃO DE SUPRESSÃO DE RUÍDO */
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 145px;
+  padding: 10px 14px;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  border-radius: 8px;
+  background: #242424;
+  color: #d4af37;
+  cursor: pointer;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  transition: 0.2s ease;
+}
+
+.settings-toggle input {
+  width: 17px;
+  height: 17px;
+  accent-color: #d4af37;
+  cursor: pointer;
+}
+
+.settings-toggle:has(input:checked) {
+  background: rgba(53, 215, 124, 0.12);
+  border-color: #35d77c;
+  color: #35d77c;
+}
+
+.settings-toggle:hover {
+  filter: brightness(1.2);
+}
+
+/* Supressor de ruídos compacto */
+.noise-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.noise-control-row strong {
+  font-size: 9px;
+  letter-spacing: 0.4px;
+  white-space: nowrap;
+}
+
+.noise-compact-toggle {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.noise-compact-toggle input {
+  display: none;
+}
+
+.noise-switch {
+  position: relative;
+  display: inline-block;
+  width: 34px;
+  height: 18px;
+  border-radius: 20px;
+  background: #555;
+  border: 1px solid #777;
+  transition: 0.2s;
+}
+
+.noise-switch::before {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  left: 2px;
+  top: 2px;
+  border-radius: 50%;
+  background: #fff;
+  transition: 0.2s;
+}
+
+.noise-compact-toggle input:checked + .noise-switch {
+  background: #18864b;
+  border-color: #29b96b;
+}
+
+.noise-compact-toggle input:checked + .noise-switch::before {
+  transform: translateX(16px);
+}
+
+.noise-compact-toggle input:disabled + .noise-switch {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

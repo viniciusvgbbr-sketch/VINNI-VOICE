@@ -1,11 +1,15 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "enables the default permissions",
+  "description": "Permissões padrão do VINNI VOICE",
   "windows": [
     "main"
   ],
+  "platforms": ["windows", "linux", "macOS"],
   "permissions": [
-    "core:default"
+    "core:default",
+    "global-shortcut:allow-is-registered",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister"
   ]
 }

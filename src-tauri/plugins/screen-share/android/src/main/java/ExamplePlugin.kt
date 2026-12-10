@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.util.Log
 import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.TauriPlugin
@@ -30,6 +31,10 @@ import kotlinx.coroutines.launch
 @TauriPlugin
 class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
 
+    companion object {
+        private const val TAG = "VinniScreenShare"
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
     private var permissionData: Intent? = null
@@ -37,12 +42,22 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun requestPermission(invoke: Invoke) {
-        val manager = activity.getSystemService(
-            Context.MEDIA_PROJECTION_SERVICE
-        ) as MediaProjectionManager
+        Log.i(TAG, "ETAPA 1: solicitando permissão de captura")
 
-        val intent = manager.createScreenCaptureIntent()
-        startActivityForResult(invoke, intent, "onPermissionResult")
+        try {
+            val manager = activity.getSystemService(
+                Context.MEDIA_PROJECTION_SERVICE
+            ) as MediaProjectionManager
+
+            val intent = manager.createScreenCaptureIntent()
+
+            startActivityForResult(invoke, intent, "onPermissionResult")
+
+            Log.i(TAG, "ETAPA 1: tela de autorização aberta")
+        } catch (e: Exception) {
+            Log.e(TAG, "ERRO na solicitação de permissão", e)
+            invoke.reject(e.message ?: "Erro ao solicitar permissão.")
+        }
     }
 
     @ActivityCallback
@@ -53,6 +68,8 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
     ) {
         val authorized = result == Activity.RESULT_OK && data != null
 
+        Log.i(TAG, "ETAPA 2: resultado da autorização = $authorized")
+
         permissionData = if (authorized) data else null
 
         val response = JSObject()
@@ -62,14 +79,18 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun start(invoke: Invoke) {
+        Log.i(TAG, "ETAPA 3: comando start recebido")
+
         val projectionData = permissionData
 
         if (projectionData == null) {
+            Log.e(TAG, "ERRO: dados de autorização estão vazios")
             invoke.reject("Permissão de captura de tela não concedida.")
             return
         }
 
         if (screenRoom != null) {
+            Log.e(TAG, "ERRO: já existe uma sala de compartilhamento")
             invoke.reject("O compartilhamento já está iniciado.")
             return
         }
@@ -79,6 +100,7 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
         val token = args.getString("token")
 
         if (serverUrl.isBlank() || token.isBlank()) {
+            Log.e(TAG, "ERRO: endereço ou token inválido")
             invoke.reject("Endereço do servidor ou token inválido.")
             return
         }
@@ -87,7 +109,11 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
 
         scope.launch {
             try {
+                Log.i(TAG, "ETAPA 4: inicializando LiveKit")
+
                 LiveKit.init(activity.applicationContext)
+
+                Log.i(TAG, "ETAPA 5: criando sala LiveKit")
 
                 val room = LiveKit.create(
                     activity,
@@ -103,7 +129,11 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
                     video = false
                 )
 
+                Log.i(TAG, "ETAPA 6: conectando ao servidor LiveKit")
+
                 room.connect(serverUrl, token, options)
+
+                Log.i(TAG, "ETAPA 7: conexão LiveKit concluída")
 
                 val notification = createScreenNotification()
 
@@ -112,15 +142,20 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
                     ScreenCaptureService.DEFAULT_NOTIFICATION_ID,
                     notification
                 ) {
+                    Log.i(TAG, "Serviço de captura encerrado")
                     scope.launch {
                         stopRoom()
                     }
                 }
 
+                Log.i(TAG, "ETAPA 8: iniciando captura da tela")
+
                 val started = room.localParticipant.setScreenShareEnabled(
                     true,
                     params
                 )
+
+                Log.i(TAG, "ETAPA 9: resultado da captura = $started")
 
                 if (!started) {
                     stopRoom()
@@ -132,10 +167,15 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
                 response.put("started", true)
                 invoke.resolve(response)
 
+                Log.i(TAG, "SUCESSO: compartilhamento iniciado")
+
             } catch (e: Exception) {
+                Log.e(TAG, "FALHA durante o compartilhamento", e)
+
                 stopRoom()
+
                 invoke.reject(
-                    e.message ?: "Erro ao iniciar o compartilhamento."
+                    "${e.javaClass.simpleName}: ${e.message ?: "Erro desconhecido"}"
                 )
             }
         }
@@ -143,6 +183,8 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun stop(invoke: Invoke) {
+        Log.i(TAG, "Comando stop recebido")
+
         scope.launch {
             try {
                 stopRoom()
@@ -151,10 +193,11 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
                 response.put("stopped", true)
                 invoke.resolve(response)
 
+                Log.i(TAG, "Compartilhamento encerrado")
+
             } catch (e: Exception) {
-                invoke.reject(
-                    e.message ?: "Erro ao parar o compartilhamento."
-                )
+                Log.e(TAG, "Erro ao encerrar compartilhamento", e)
+                invoke.reject(e.message ?: "Erro ao parar o compartilhamento.")
             }
         }
     }
@@ -197,8 +240,9 @@ class ExamplePlugin(private val activity: Activity) : Plugin(activity) {
         if (room != null) {
             try {
                 room.disconnect()
-            } finally {
                 room.release()
+            } catch (e: Exception) {
+                Log.e(TAG, "Erro ao liberar sala LiveKit", e)
             }
         }
     }

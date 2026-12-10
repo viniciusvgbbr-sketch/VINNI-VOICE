@@ -5,6 +5,10 @@ import {
   useState,
   type FormEvent,
 } from 'react'
+import {
+  register,
+  unregister,
+} from '@tauri-apps/plugin-global-shortcut'
 import { Room, RoomEvent, Track } from 'livekit-client'
 import { invoke } from '@tauri-apps/api/core'
 import { supabase } from './supabase'
@@ -112,12 +116,36 @@ useEffect(() => {
 
   // Estados da comunicação por voz
   const liveKitRoomRef = useRef<Room | null>(null)
+  const krispProcessorRef = useRef<any>(null)
+  const krispTrackRef = useRef<any>(null)
   const [voiceStatus, setVoiceStatus] = useState('Desconectado')
   const [voiceError, setVoiceError] = useState('')
   const [isMicEnabled, setIsMicEnabled] = useState(false)
+  // TESTE DE RETORNO DO PRÓPRIO MICROFONE
+  const [isMicMonitoring, setIsMicMonitoring] = useState(false)
+  const micMonitorRef = useRef<HTMLAudioElement | null>(null)
+  const [noiseSuppressionEnabled, setNoiseSuppressionEnabled] = useState(
+  () => localStorage.getItem('vinni_noise_suppression') !== 'false'
+)
+  const [showSettings, setShowSettings] = useState(false)
+  const [editingShortcut, setEditingShortcut] = useState<'mic' | 'screen' | null>(null)
   const [micLoading, setMicLoading] = useState(false)
   const [isScreenSharing, setIsScreenSharing] = useState(false)
-  const [screenShareLoading, setScreenShareLoading] = useState(false)
+const [screenShareLoading, setScreenShareLoading] = useState(false)
+
+// ATALHOS GLOBAIS
+const [micShortcut, setMicShortcut] = useState(
+  () => localStorage.getItem('vinni_mic_shortcut') || 'PageUp'
+)
+
+const [screenShortcut, setScreenShortcut] = useState(
+  () => localStorage.getItem('vinni_screen_shortcut') || 'CommandOrControl+Shift+S'
+)
+
+const micToggleRef = useRef<() => Promise<void>>(async () => {})
+const screenToggleRef = useRef<() => Promise<void>>(async () => {})
+const shortcutQueueRef = useRef<Promise<void>>(Promise.resolve())
+
   const [screenShares, setScreenShares] = useState<ScreenShareItem[]>([])
   const [watchingScreenShareIds, setWatchingScreenShareIds] = useState<string[]>([])
   const [voiceParticipants, setVoiceParticipants] = useState<VoiceParticipant[]>([])
@@ -137,7 +165,72 @@ useEffect(() => {
     )
 
     return () => listener.subscription.unsubscribe()
-  }, [])
+}, [])
+
+useEffect(() => {
+  if (!editingShortcut) return
+
+  const handleShortcutKey = (event: KeyboardEvent) => {
+    event.preventDefault()
+    event.stopPropagation()
+
+    if (event.key === 'Escape') {
+      setEditingShortcut(null)
+      return
+    }
+
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) {
+      return
+    }
+
+    const parts: string[] = []
+
+    if (event.ctrlKey || event.metaKey) {
+      parts.push('CommandOrControl')
+    }
+
+    if (event.altKey) parts.push('Alt')
+    if (event.shiftKey) parts.push('Shift')
+
+    const key = event.key.length === 1
+      ? event.key.toUpperCase()
+      : event.key
+
+    parts.push(key)
+
+    const shortcut = parts.join('+')
+
+    if (
+      editingShortcut === 'mic' &&
+      shortcut === screenShortcut
+    ) {
+      return
+    }
+
+    if (
+      editingShortcut === 'screen' &&
+      shortcut === micShortcut
+    ) {
+      return
+    }
+
+    if (editingShortcut === 'mic') {
+      setMicShortcut(shortcut)
+      localStorage.setItem('vinni_mic_shortcut', shortcut)
+    } else {
+      setScreenShortcut(shortcut)
+      localStorage.setItem('vinni_screen_shortcut', shortcut)
+    }
+
+    setEditingShortcut(null)
+  }
+
+  window.addEventListener('keydown', handleShortcutKey)
+
+  return () => {
+    window.removeEventListener('keydown', handleShortcutKey)
+  }
+}, [editingShortcut, micShortcut, screenShortcut])
 
   const loadRooms = useCallback(async () => {
     setLoadingRooms(true)
@@ -808,12 +901,13 @@ useEffect(() => {
         }
       })
       .on(RoomEvent.Disconnected, () => {
-        setVoiceStatus('Desconectado')
-        setIsMicEnabled(false)
-        setIsScreenSharing(false)
-        setScreenShares([])
-        setWatchingScreenShareIds([])
-      })
+  stopMicMonitoring()
+  setVoiceStatus('Desconectado')
+  setIsMicEnabled(false)
+  setIsScreenSharing(false)
+  setScreenShares([])
+  setWatchingScreenShareIds([])
+})
 
     async function connectToVoice() {
       try {
@@ -882,45 +976,273 @@ const { data, error } = await supabase.functions.invoke(
     void connectToVoice()
 
     return () => {
-      cancelled = true
+  cancelled = true
 
-      if (liveKitRoomRef.current === liveRoom) {
-        liveKitRoomRef.current = null
-      }
+  stopMicMonitoring()
+
+  if (liveKitRoomRef.current === liveRoom) {
+    liveKitRoomRef.current = null
+  }
 
       audioElements.forEach((element) => element.remove())
-      audioElements.clear()
-      audioElementsByParticipant.clear()
-      audioElementsByParticipantRef.current = new Map()
+audioElements.clear()
+audioElementsByParticipant.clear()
+audioElementsByParticipantRef.current = new Map()
 
-      void liveRoom.disconnect()
+// Limpa as referências do processador Krisp.
+krispProcessorRef.current = null
+krispTrackRef.current = null
+
+void liveRoom.disconnect()
     }
   }, [activeRoom?.id, user?.id])
 
-  // Liga ou desliga o microfone manualmente.
-  async function handleToggleMicrophone() {
+       
+// Aplica o filtro avançado Krisp à faixa local do microfone.
+async function applyKrispNoiseFilter(liveRoom: Room, enabled: boolean) {
+  const publication = liveRoom.localParticipant.getTrackPublication(
+    Track.Source.Microphone
+  )
+
+  const audioTrack = publication?.track
+
+  if (!audioTrack) {
+    throw new Error('Não foi possível localizar a faixa do microfone.')
+  }
+
+  const {
+    KrispNoiseFilter,
+    isKrispNoiseFilterSupported,
+  } = await import('@livekit/krisp-noise-filter')
+
+  if (!isKrispNoiseFilterSupported()) {
+    throw new Error(
+      'O filtro Krisp não é compatível com este ambiente.'
+    )
+  }
+
+  let processor = krispProcessorRef.current
+
+  // Cria um novo processador se a faixa do microfone mudou.
+  if (krispTrackRef.current !== audioTrack || !processor) {
+    processor = KrispNoiseFilter()
+
+    await audioTrack.setProcessor(processor)
+
+    krispProcessorRef.current = processor
+    krispTrackRef.current = audioTrack
+  }
+
+  await processor.setEnabled(enabled)
+
+  console.log(
+    `Krisp: ${enabled ? 'ativado' : 'desativado'}`
+  )
+}
+
+
+
+// Liga ou desliga o microfone manualmente.
+async function handleToggleMicrophone() {
+  const liveRoom = liveKitRoomRef.current
+
+  if (!liveRoom || voiceStatus !== 'Conectado') return
+
+  const nextState = !isMicEnabled
+
+  if (!nextState) {
+  stopMicMonitoring()
+}
+
+  setMicLoading(true)
+  setVoiceError('')
+
+  try {
+    await liveRoom.localParticipant.setMicrophoneEnabled(
+      nextState,
+      {
+        noiseSuppression: noiseSuppressionEnabled,
+        echoCancellation: true,
+        autoGainControl: true,
+      }
+    )
+
+    // Aplica o Krisp quando o microfone é ligado.
+    if (nextState && noiseSuppressionEnabled) {
+      try {
+        await applyKrispNoiseFilter(liveRoom, true)
+      } catch (filterError: any) {
+        console.error('Erro ao ativar Krisp:', filterError)
+
+        setVoiceError(
+          filterError.message ||
+          'Não foi possível ativar o filtro Krisp.'
+        )
+      }
+    }
+
+    setIsMicEnabled(nextState)
+    updateVoiceParticipants(liveRoom)
+  } catch (error: any) {
+    setVoiceError(
+      error.message || 'Não foi possível acessar o microfone.'
+    )
+  } finally {
+    setMicLoading(false)
+  }
+}
+// Inicia ou encerra o retorno de áudio do próprio microfone.
+async function handleToggleMicMonitoring() {
+  const liveRoom = liveKitRoomRef.current
+
+  if (!liveRoom || voiceStatus !== 'Conectado') return
+
+  if (isMicMonitoring) {
+    const audio = micMonitorRef.current
+
+    if (audio) {
+      const track = liveRoom.localParticipant.getTrackPublication(
+        Track.Source.Microphone
+      )?.track
+
+      track?.detach(audio)
+      audio.pause()
+      audio.srcObject = null
+      audio.remove()
+
+      micMonitorRef.current = null
+    }
+
+    setIsMicMonitoring(false)
+    return
+  }
+
+  if (!isMicEnabled) {
+    setVoiceError('Ative o microfone antes de testar sua voz.')
+    return
+  }
+
+  const track = liveRoom.localParticipant.getTrackPublication(
+    Track.Source.Microphone
+  )?.track
+
+  if (!track) {
+    setVoiceError('Não foi possível localizar a faixa do microfone.')
+    return
+  }
+
+  try {
+    const audio = document.createElement('audio')
+
+    audio.autoplay = true
+    audio.volume = 0.5
+
+    track.attach(audio)
+    document.body.appendChild(audio)
+
+    micMonitorRef.current = audio
+
+    await audio.play()
+
+    setIsMicMonitoring(true)
+    setVoiceError('')
+  } catch (error: any) {
+    micMonitorRef.current?.remove()
+    micMonitorRef.current = null
+
+    setIsMicMonitoring(false)
+    setVoiceError(
+      error.message || 'Não foi possível iniciar o teste de voz.'
+    )
+  }
+}
+
+// Encerra o retorno de áudio do próprio microfone.
+function stopMicMonitoring() {
+  const audio = micMonitorRef.current
+
+  if (audio) {
     const liveRoom = liveKitRoomRef.current
 
-    if (!liveRoom || voiceStatus !== 'Conectado') return
+    const track = liveRoom?.localParticipant.getTrackPublication(
+      Track.Source.Microphone
+    )?.track
 
-    const nextState = !isMicEnabled
+    track?.detach(audio)
 
-    setMicLoading(true)
-    setVoiceError('')
+    audio.pause()
+    audio.srcObject = null
+    audio.remove()
 
-    try {
-      await liveRoom.localParticipant.setMicrophoneEnabled(nextState)
-
-      setIsMicEnabled(nextState)
-      updateVoiceParticipants(liveRoom)
-    } catch (error: any) {
-      setVoiceError(
-        error.message || 'Não foi possível acessar o microfone.'
-      )
-    } finally {
-      setMicLoading(false)
-    }
+    micMonitorRef.current = null
   }
+
+  setIsMicMonitoring(false)
+}
+
+// Ativa ou desativa a supressão avançada de ruído.
+async function handleNoiseSuppressionChange(enabled: boolean) {
+  const liveRoom = liveKitRoomRef.current
+  const wasMicEnabled = isMicEnabled
+  
+  if (isMicMonitoring) {
+  stopMicMonitoring()
+}
+
+  setMicLoading(true)
+  setVoiceError('')
+
+  try {
+    if (liveRoom && voiceStatus === 'Conectado' && wasMicEnabled) {
+      await liveRoom.localParticipant.setMicrophoneEnabled(false)
+
+      const publication =
+        liveRoom.localParticipant.getTrackPublication(
+          Track.Source.Microphone
+        )
+
+      if (publication?.track) {
+        await liveRoom.localParticipant.unpublishTrack(
+          publication.track,
+          true
+        )
+      }
+
+      // A faixa anterior foi encerrada.
+      krispProcessorRef.current = null
+      krispTrackRef.current = null
+
+      // Cria uma nova faixa com as configurações atualizadas.
+      await liveRoom.localParticipant.setMicrophoneEnabled(true, {
+        noiseSuppression: enabled,
+        echoCancellation: true,
+        autoGainControl: true,
+      })
+
+      // Aplica o Krisp se a supressão foi ativada.
+      if (enabled) {
+        await applyKrispNoiseFilter(liveRoom, true)
+      }
+
+      setIsMicEnabled(true)
+      updateVoiceParticipants(liveRoom)
+    }
+
+    setNoiseSuppressionEnabled(enabled)
+
+    localStorage.setItem(
+      'vinni_noise_suppression',
+      String(enabled)
+    )
+  } catch (error: any) {
+    setVoiceError(
+      error.message ||
+      'Não foi possível alterar a supressão de ruído.'
+    )
+  } finally {
+    setMicLoading(false)
+  }
+}
 
   // O Tauri Android usa MediaProjection nativo; navegador/Windows mantém o LiveKit Web.
   function isAndroidTauriApp() {
@@ -974,6 +1296,8 @@ const { data, error } = await supabase.functions.invoke(
   }
 
   // Compartilha ou encerra a tela. Android Tauri usa MediaProjection nativo.
+  
+  // Compartilha ou encerra a tela.
   async function handleToggleScreenShare() {
     const liveRoom = liveKitRoomRef.current
 
@@ -985,12 +1309,20 @@ const { data, error } = await supabase.functions.invoke(
     try {
       if (isAndroidTauriApp()) {
         if (isScreenSharing) {
-          await invoke<{ stopped: boolean }>('plugin:screen-share|stop')
+          const result = await invoke<{ stopped: boolean }>(
+            'plugin:screen-share|stop'
+          )
+
+          if (!result?.stopped) {
+            throw new Error('O Android não conseguiu encerrar o compartilhamento.')
+          }
+
           setIsScreenSharing(false)
         } else {
           await startAndroidScreenShare()
           setIsScreenSharing(true)
         }
+
         return
       }
 
@@ -1003,22 +1335,87 @@ const { data, error } = await supabase.functions.invoke(
           systemAudio: 'include',
           contentHint: 'motion',
         })
+
         setIsScreenSharing(true)
       }
     } catch (error: any) {
+      console.error('Erro ao compartilhar tela:', error)
+
       const errorName = error?.name
+
       if (errorName === 'NotAllowedError' || errorName === 'AbortError') {
-        setVoiceError('Compartilhamento cancelado. Nenhuma tela foi compartilhada.')
+        setVoiceError('Compartilhamento cancelado.')
       } else {
         setVoiceError(
-          error?.message || 'Não foi possível iniciar o compartilhamento de tela.',
+          error?.message || 'Não foi possível iniciar o compartilhamento de tela.'
         )
       }
+
       setIsScreenSharing(false)
     } finally {
       setScreenShareLoading(false)
     }
   }
+    // Mantém as funções atualizadas para os atalhos globais.
+  micToggleRef.current = handleToggleMicrophone
+  screenToggleRef.current = handleToggleScreenShare
+
+    // Registra os atalhos globais no Windows.
+  
+  
+useEffect(() => {
+  const isAndroid = /Android/i.test(navigator.userAgent)
+
+  if (!('__TAURI_INTERNALS__' in window) || isAndroid) {
+    return
+  }
+
+  let cancelled = false
+  const shortcuts = [micShortcut, screenShortcut]
+
+  const registrationTask = shortcutQueueRef.current.then(async () => {
+    if (cancelled) return
+
+    // Remove os registros anteriores antes de registrar os novos.
+    await unregister(shortcuts).catch(() => {})
+
+    if (cancelled) return
+
+    await register(shortcuts, (event) => {
+      if (event.state !== 'Pressed') return
+
+      console.log('ATALHO RECEBIDO:', event.shortcut)
+
+      if (
+        event.shortcut.toLowerCase() === micShortcut.toLowerCase()
+      ) {
+        void micToggleRef.current()
+      }
+
+      if (
+        event.shortcut.toLowerCase() === screenShortcut.toLowerCase()
+      ) {
+        void screenToggleRef.current()
+      }
+    })
+  })
+
+  shortcutQueueRef.current = registrationTask.catch((error) => {
+    console.error('Erro ao registrar atalhos:', error)
+  })
+
+  return () => {
+    cancelled = true
+
+    // A remoção entra na fila, depois do registro anterior.
+    shortcutQueueRef.current = shortcutQueueRef.current
+      .then(async () => {
+        await unregister(shortcuts).catch(console.error)
+      })
+      .catch(console.error)
+  }
+}, [micShortcut, screenShortcut])
+
 
   // Ajusta o volume recebido de cada participante apenas neste dispositivo.
   function handleParticipantVolumeChange(identity: string, volume: number) {
@@ -1144,62 +1541,89 @@ const { data, error } = await supabase.functions.invoke(
               </div>
             </section>
 
-            {/* CONTROLES */}
-            <section className="room-chat-card">
-              <h2>CONTROLES</h2>
+            
 
-              <div className="room-chat-controls">
-                <button
-                  type="button"
-                  className={
-                    isMicEnabled
-                      ? 'room-chat-control-button mic-active'
-                      : 'room-chat-control-button'
-                  }
-                  onClick={handleToggleMicrophone}
-                  disabled={voiceStatus !== 'Conectado' || micLoading}
-                  title={
-                    isMicEnabled
-                      ? 'Desligar microfone'
-                      : 'Ativar microfone'
-                  }
-                >
-                  {micLoading ? '⏳' : isMicEnabled ? '🎙️' : '🎙️❌'}
-                </button>
+{/* CONTROLES */}
+<section className="room-chat-card">
+  <h2>CONTROLES</h2>
 
-                <button
-                  type="button"
-                  className={
-                    isScreenSharing
-                      ? 'room-chat-share-button sharing'
-                      : 'room-chat-share-button'
-                  }
-                  onClick={handleToggleScreenShare}
-                  disabled={voiceStatus !== 'Conectado' || screenShareLoading}
-                >
-                  {screenShareLoading
-                    ? '⏳ AGUARDE'
-                    : isScreenSharing
-                      ? '⏹ Parar'
-                      : '🖥️ Compartilhar'}
-                </button>
-              </div>
+  <div className="room-chat-controls">
+    <button
+      type="button"
+      className={
+        isMicEnabled
+          ? 'room-chat-control-button mic-active'
+          : 'room-chat-control-button'
+      }
+      onClick={handleToggleMicrophone}
+      disabled={voiceStatus !== 'Conectado' || micLoading}
+      title={
+        isMicEnabled
+          ? 'Desligar microfone'
+          : 'Ativar microfone'
+      }
+    >
+      {micLoading ? '⏳' : isMicEnabled ? '🎙️' : '🎙️❌'}
+    </button>
 
-              <div className="room-chat-voice-status">
-                <span
-                  className={
-                    voiceStatus === 'Conectado'
-                      ? 'room-chat-status-dot connected'
-                      : 'room-chat-status-dot'
-                  }
-                />
-                {voiceStatus}
-              </div>
+    <button
+      type="button"
+      className={
+        isScreenSharing
+          ? 'room-chat-share-button sharing'
+          : 'room-chat-share-button'
+      }
+      onClick={handleToggleScreenShare}
+      disabled={voiceStatus !== 'Conectado' || screenShareLoading}
+    >
+      {screenShareLoading
+        ? '⏳ AGUARDE'
+        : isScreenSharing
+          ? '⏹ Parar'
+          : '🖥️ Compartilhar'}
+    </button>
 
-              {voiceError && (
-                <p className="room-chat-error">{voiceError}</p>
-              )}
-            </section>
+    <button
+      type="button"
+      className="room-chat-share-button"
+      onClick={handleToggleMicMonitoring}
+      disabled={voiceStatus !== 'Conectado' || !isMicEnabled}
+    >
+      {isMicMonitoring ? '⏹ PARAR TESTE' : '🎧 TESTAR MINHA VOZ'}
+    </button>
+  </div>
+
+  <div className="noise-control-row">
+  <strong>SUPRESSOR DE RUÍDOS</strong>
+
+  <label className="noise-compact-toggle">
+    <input
+      type="checkbox"
+      checked={noiseSuppressionEnabled}
+      disabled={voiceStatus !== 'Conectado' || micLoading}
+      onChange={(event) => {
+        void handleNoiseSuppressionChange(event.target.checked)
+      }}
+    />
+    <span className="noise-switch" />
+  </label>
+</div>
+
+  <div className="room-chat-voice-status">
+    <span
+      className={
+        voiceStatus === 'Conectado'
+          ? 'room-chat-status-dot connected'
+          : 'room-chat-status-dot'
+      }
+    />
+    {voiceStatus}
+  </div>
+
+  {voiceError && (
+    <p className="room-chat-error">{voiceError}</p>
+  )}
+</section>
 
             {/* CÓDIGO DE CONVITE */}
             <section className="room-chat-card">
@@ -1498,25 +1922,99 @@ const { data, error } = await supabase.functions.invoke(
       <main className="app">
         <div className="background-glow" />
 
-        <header className="topbar">
-          <div className="brand">
-            <div className="brand-icon">V</div>
-            <span>VINNI <strong>VOICE</strong></span>
-          </div>
+ 
+<header className="topbar">
+  <div className="brand">
+    <div className="brand-icon">V</div>
+    <span>VINNI <strong>VOICE</strong></span>
+  </div>
 
-          <div className="user-area">
-            <div className="online-status">
-              <span className="status-dot" />
-              CONECTADO
-            </div>
+  <div className="user-area">
+    <div className="online-status">
+      <span className="status-dot" />
+      CONECTADO
+    </div>
 
-            <button className="logout-button" onClick={handleLogout}>
-              SAIR
-            </button>
-          </div>
-        </header>
+    <button
+      className="settings-button"
+      onClick={() => setShowSettings(true)}
+    >
+      CONFIGURAÇÕES
+    </button>
 
-        <section className="dashboard">
+    {showSettings ? (
+      <button
+        className="logout-button"
+        onClick={() => setShowSettings(false)}
+      >
+        ← VOLTAR
+      </button>
+    ) : (
+      <button
+        className="logout-button"
+        onClick={handleLogout}
+      >
+        SAIR
+      </button>
+    )}
+  </div>
+</header>
+
+
+{showSettings ? (
+
+  <section className="settings-page">
+    <div className="dashboard-heading">
+      <div>
+        <div className="hero-tag">PERSONALIZE SEU APLICATIVO</div>
+        <h1>CONFIGURAÇÕES</h1>
+        <p>Configure seus atalhos e suas preferências de áudio.</p>
+      </div>
+    </div>
+
+        <div className="settings-card">
+      <h2>ATALHOS DO TECLADO</h2>
+      <p>Use atalhos para controlar suas funções durante o jogo.</p>
+
+      <div className="settings-option">
+        <div>
+          <strong>Microfone</strong>
+          <p>Ligar ou desligar o microfone.</p>
+        </div>
+
+        <button
+          type="button"
+          className="shortcut-key"
+          onClick={() => setEditingShortcut('mic')}
+        >
+          {editingShortcut === 'mic'
+            ? 'PRESSIONE UMA TECLA...'
+            : micShortcut.replace('CommandOrControl', 'CTRL')}
+        </button>
+      </div>
+
+      <div className="settings-option">
+        <div>
+          <strong>Compartilhar tela</strong>
+          <p>Iniciar ou parar o compartilhamento.</p>
+        </div>
+
+        <button
+          type="button"
+          className="shortcut-key"
+          onClick={() => setEditingShortcut('screen')}
+        >
+          {editingShortcut === 'screen'
+            ? 'PRESSIONE UMA TECLA...'
+            : screenShortcut.replace('CommandOrControl', 'CTRL')}
+        </button>
+      </div>
+    </div>
+  </section>
+
+) : (
+  <>
+            <section className="dashboard">
           <div className="dashboard-heading">
             <div>
               <div className="hero-tag">CENTRAL DE COMUNICAÇÃO GAMER</div>
@@ -1730,12 +2228,13 @@ const { data, error } = await supabase.functions.invoke(
           <span>© 2026 VINNI VOICE</span>
           <span>FEITO PARA JOGAR JUNTO.</span>
         </footer>
+                  </>
+        )}
       </main>
     )
   }
-
-  // Tela de login e cadastro.
-  return (
+       
+    return (
     <main className="app">
       <div className="background-glow" />
 
@@ -1948,6 +2447,7 @@ const { data, error } = await supabase.functions.invoke(
         <span>© 2026 VINNI VOICE</span>
         <span>FEITO PARA JOGAR JUNTO.</span>
       </footer>
+      
     </main>
   )
 }

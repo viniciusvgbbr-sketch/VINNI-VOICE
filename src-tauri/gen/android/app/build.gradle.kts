@@ -1,3 +1,4 @@
+
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -17,6 +18,7 @@ val tauriProperties = Properties().apply {
 android {
     compileSdk = 37
     namespace = "com.vinni.voice"
+
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.vinni.voice"
@@ -25,6 +27,24 @@ android {
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()
         versionName = tauriProperties.getProperty("tauri.android.versionName", "1.0")
     }
+
+    signingConfigs {
+        create("release") {
+            storeFile = rootProject.file(
+                providers.gradleProperty("VINNI_RELEASE_STORE_FILE").get()
+            )
+            storePassword = providers.gradleProperty(
+                "VINNI_RELEASE_STORE_PASSWORD"
+            ).get()
+            keyAlias = providers.gradleProperty(
+                "VINNI_RELEASE_KEY_ALIAS"
+            ).get()
+            keyPassword = providers.gradleProperty(
+                "VINNI_RELEASE_KEY_PASSWORD"
+            ).get()
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
@@ -32,6 +52,7 @@ android {
             isDebuggable = true
             isJniDebuggable = true
             isMinifyEnabled = false
+
             packaging {
                 jniLibs.keepDebugSymbols.add("*/arm64-v8a/*.so")
                 jniLibs.keepDebugSymbols.add("*/armeabi-v7a/*.so")
@@ -39,22 +60,28 @@ android {
                 jniLibs.keepDebugSymbols.add("*/x86_64/*.so")
             }
         }
+
         getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+
             optimization {
-               enable = true
+                enable = true
             }
+
             proguardFiles(
                 *fileTree(".") {
-                  include("**/*.pro")
-                  exclude("build/**")
+                    include("**/*.pro")
+                    exclude("build/**")
                 }.files.toTypedArray()
             )
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
+
     buildFeatures {
         buildConfig = true
     }
@@ -76,6 +103,7 @@ dependencies {
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("com.google.android.material:material:1.12.0")
     implementation("androidx.lifecycle:lifecycle-process:2.10.0")
+
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.4")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
