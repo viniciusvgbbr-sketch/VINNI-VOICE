@@ -2409,7 +2409,7 @@ useEffect(() => {
 
   <a
     className="download-app-button download-windows"
-    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/latest/download/vinni-voice_0.1.0_x64-setup.exe"
+    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/download/v0.1.0/VINNI-VOICE-Windows-0.1.0.exe?utm_source=chatgpt.com"
     target="_blank"
     rel="noopener noreferrer"
   >
@@ -2423,7 +2423,7 @@ useEffect(() => {
 
   <a
     className="download-app-button download-android"
-    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/latest/download/app-universal-release.apk"
+    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/download/v0.1.0/VINNI-VOICE-Android-0.1.0.apk?utm_source=chatgpt.com"
     target="_blank"
     rel="noopener noreferrer"
   >
