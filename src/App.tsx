@@ -1,3 +1,4 @@
+import { check, type Update } from '@tauri-apps/plugin-updater'
 import {
   useCallback,
   useEffect,
@@ -10,7 +11,7 @@ import {
   unregister,
 } from '@tauri-apps/plugin-global-shortcut'
 import { Room, RoomEvent, Track } from 'livekit-client'
-import { invoke } from '@tauri-apps/api/core'
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { supabase } from './supabase'
 import './App.css'
 
@@ -72,6 +73,152 @@ function ScreenShareVideo({ track, name }: { track: any; name: string }) {
   )
 }
 
+type UpdateNoticeProps = {
+  update: Update | null
+  installing: boolean
+  progress: number
+  error: string
+  onLater: () => void
+  onInstall: () => void
+}
+
+function UpdateNotice({
+  update,
+  installing,
+  progress,
+  error,
+  onLater,
+  onInstall,
+}: UpdateNoticeProps) {
+  if (!update) return null
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="vinni-update-title"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 99999,
+        background: 'rgba(0,0,0,0.82)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 20,
+      }}
+    >
+      <section
+        style={{
+          width: '100%',
+          maxWidth: 440,
+          padding: 28,
+          border: '1px solid rgba(214,170,76,0.5)',
+          borderRadius: 18,
+          background: '#111',
+          color: '#fff',
+          textAlign: 'center',
+          boxShadow: '0 20px 70px rgba(0,0,0,0.55)',
+        }}
+      >
+        <div style={{ fontSize: 38, marginBottom: 12 }}>🎉</div>
+
+        <h2
+          id="vinni-update-title"
+          style={{ color: '#d6aa4c', margin: '0 0 12px' }}
+        >
+          NOVA VERSÃO DISPONÍVEL
+        </h2>
+
+        <p style={{ color: '#ccc', marginBottom: 8 }}>
+          Uma nova versão do VINNI VOICE está pronta!
+        </p>
+
+        <p style={{ color: '#d6aa4c', fontWeight: 'bold' }}>
+          Versão {update.version}
+        </p>
+
+        {update.body && (
+          <p style={{ color: '#aaa', fontSize: 13, whiteSpace: 'pre-wrap' }}>
+            {update.body}
+          </p>
+        )}
+
+        {installing && (
+          <div style={{ margin: '22px 0' }}>
+            <p>Baixando atualização... {progress}%</p>
+            <div
+              style={{
+                height: 8,
+                background: '#333',
+                borderRadius: 10,
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  width: `${progress}%`,
+                  height: '100%',
+                  background: '#d6aa4c',
+                  transition: 'width 0.2s',
+                }}
+              />
+            </div>
+          </div>
+        )}
+
+        {error && (
+          <p style={{ color: '#ff6b6b', fontSize: 13 }}>
+            {error}
+          </p>
+        )}
+
+        <div
+          style={{
+            display: 'flex',
+            gap: 12,
+            marginTop: 26,
+            flexDirection: 'column',
+          }}
+        >
+          <button
+            onClick={onInstall}
+            disabled={installing}
+            style={{
+              padding: 14,
+              border: 'none',
+              borderRadius: 9,
+              background: '#d6aa4c',
+              color: '#111',
+              fontWeight: 'bold',
+              cursor: installing ? 'not-allowed' : 'pointer',
+              opacity: installing ? 0.6 : 1,
+            }}
+          >
+            {installing ? 'INSTALANDO...' : 'ATUALIZAR AGORA'}
+          </button>
+
+          <button
+            onClick={onLater}
+            disabled={installing}
+            style={{
+              padding: 13,
+              border: '1px solid #555',
+              borderRadius: 9,
+              background: 'transparent',
+              color: '#fff',
+              cursor: installing ? 'not-allowed' : 'pointer',
+              opacity: installing ? 0.5 : 1,
+            }}
+          >
+            ATUALIZAR DEPOIS
+          </button>
+        </div>
+      </section>
+    </div>
+  )
+}
+
 function App() {
   const [isRegister, setIsRegister] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
@@ -88,6 +235,11 @@ function App() {
   const [maxParticipants, setMaxParticipants] = useState(10)
   const [inviteCode, setInviteCode] = useState('')
   const [loadingRooms, setLoadingRooms] = useState(false)
+    // ATUALIZAÇÕES DO VINNI VOICE
+  const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null)
+  const [installingUpdate, setInstallingUpdate] = useState(false)
+  const [updateProgress, setUpdateProgress] = useState(0)
+  const [updateError, setUpdateError] = useState('')
     // ESTADOS DO CHAT DA SALA
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
   const [chatText, setChatText] = useState('')
@@ -110,6 +262,36 @@ useEffect(() => {
     URL.revokeObjectURL(previewUrl)
   }
 }, [chatSelectedFile])
+
+  // VERIFICAR ATUALIZAÇÕES DO VINNI VOICE
+  useEffect(() => {
+    if (!isTauri() || /Android/i.test(navigator.userAgent)) return
+
+    let cancelled = false
+
+    async function checkForUpdates() {
+      try {
+        const update = await check()
+
+        if (cancelled) {
+          await update?.close()
+          return
+        }
+
+        if (update) {
+          setAvailableUpdate(update)
+        }
+      } catch (error) {
+        console.error('Erro ao verificar atualizações:', error)
+      }
+    }
+
+    void checkForUpdates()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const chatFileInputRef = useRef<HTMLInputElement | null>(null)
   const chatMessagesEndRef = useRef<HTMLDivElement | null>(null)
@@ -1432,6 +1614,67 @@ useEffect(() => {
     })
   }
 
+
+  // ADIAR A ATUALIZAÇÃO
+  async function handleLaterUpdate() {
+    if (availableUpdate) {
+      try {
+        await availableUpdate.close()
+      } catch (error) {
+        console.error('Erro ao fechar atualização:', error)
+      }
+    }
+
+    setAvailableUpdate(null)
+  }
+
+  // INSTALAR A ATUALIZAÇÃO
+  async function handleInstallUpdate() {
+    if (!availableUpdate || installingUpdate) return
+
+    setInstallingUpdate(true)
+    setUpdateProgress(0)
+    setUpdateError('')
+
+    let downloaded = 0
+    let total = 0
+
+    try {
+      await availableUpdate.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          total = event.data.contentLength ?? 0
+        } else if (event.event === 'Progress') {
+          downloaded += event.data.chunkLength
+
+          if (total > 0) {
+            setUpdateProgress(
+              Math.min(100, Math.round((downloaded / total) * 100))
+            )
+          }
+        } else if (event.event === 'Finished') {
+          setUpdateProgress(100)
+        }
+      })
+    } catch (error: any) {
+      console.error('Erro ao instalar atualização:', error)
+      setUpdateError(
+        error?.message || 'Não foi possível instalar a atualização.'
+      )
+      setInstallingUpdate(false)
+    }
+  }
+
+  const updateNotice = (
+  <UpdateNotice
+    update={availableUpdate}
+    installing={installingUpdate}
+    progress={updateProgress}
+    error={updateError}
+    onLater={handleLaterUpdate}
+    onInstall={handleInstallUpdate}
+  />
+)
+
     // TELA INTERNA DA SALA - VINNI VOICE
   if (activeRoom) {
     return (
@@ -1911,6 +2154,8 @@ useEffect(() => {
             </div>
           </section>
         </div>
+
+        {updateNotice}
       </main>
     )
   }
@@ -2230,6 +2475,7 @@ useEffect(() => {
         </footer>
                   </>
         )}
+        {updateNotice}
       </main>
     )
   }
@@ -2448,6 +2694,7 @@ useEffect(() => {
         <span>FEITO PARA JOGAR JUNTO.</span>
       </footer>
       
+      {updateNotice}
     </main>
   )
 }

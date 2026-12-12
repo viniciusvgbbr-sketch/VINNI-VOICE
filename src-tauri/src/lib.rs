@@ -13,12 +13,12 @@ use tauri::{
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
-    .plugin(tauri_plugin_screen_share::init());
+        .plugin(tauri_plugin_screen_share::init());
 
-#[cfg(desktop)]
-let builder = builder.plugin(
-    tauri_plugin_global_shortcut::Builder::new().build()
-);
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build());
 
     #[cfg(target_os = "android")]
     let builder = builder.on_permission_request(|_, kind| {
@@ -107,17 +107,15 @@ let builder = builder.plugin(
                     })
                     .build(app)?;
 
-                if let Some(window) =
-                    app.get_webview_window("main")
-                {
+                if let Some(window) = app.get_webview_window("main") {
                     let window_clone = window.clone();
 
-window.on_window_event(move |event| {
-    if let WindowEvent::CloseRequested { api, .. } = event {
-        api.prevent_close();
-        let _ = window_clone.hide();
-    }
-});
+                    window.on_window_event(move |event| {
+                        if let WindowEvent::CloseRequested { api, .. } = event {
+                            api.prevent_close();
+                            let _ = window_clone.hide();
+                        }
+                    });
                 }
             }
 
