@@ -2669,7 +2669,7 @@ useEffect(() => {
 
   <a
     className="download-app-button download-android"
-    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/download/v0.1.0/VINNI-VOICE-Android-0.1.0.apk?utm_source=chatgpt.com"
+    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/download/v0.1.2/app-universal-release.apk"
     target="_blank"
     rel="noopener noreferrer"
   >
