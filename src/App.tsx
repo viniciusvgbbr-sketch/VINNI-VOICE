@@ -11,9 +11,27 @@ import {
   unregister,
 } from '@tauri-apps/plugin-global-shortcut'
 import { Room, RoomEvent, Track } from 'livekit-client'
-import { invoke, isTauri } from '@tauri-apps/api/core'
+import { addPluginListener, invoke, isTauri } from '@tauri-apps/api/core'
 import { supabase } from './supabase'
 import './App.css'
+
+const ANDROID_UPDATE_MANIFEST_URL =
+  'https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/latest/download/android-update.json'
+
+type AndroidUpdateInfo = {
+  version: string
+  body: string
+  versionCode: number
+  apkUrl: string
+  sha256: string
+}
+
+type AndroidDownloadProgress = {
+  stage: 'downloading' | 'verifying'
+  progress: number
+  downloadedBytes: number
+  totalBytes: number
+}
 
 type RoomType = {
   id: string
@@ -74,9 +92,10 @@ function ScreenShareVideo({ track, name }: { track: any; name: string }) {
 }
 
 type UpdateNoticeProps = {
-  update: Update | null
+  update: Update | AndroidUpdateInfo | null
   installing: boolean
   progress: number
+  progressStatus: string
   error: string
   onLater: () => void
   onInstall: () => void
@@ -86,6 +105,7 @@ function UpdateNotice({
   update,
   installing,
   progress,
+  progressStatus,
   error,
   onLater,
   onInstall,
@@ -121,21 +141,21 @@ function UpdateNotice({
           boxShadow: '0 20px 70px rgba(0,0,0,0.55)',
         }}
       >
-        <div style={{ fontSize: 38, marginBottom: 12 }}>🎉</div>
+        <div style={{ fontSize: 38, marginBottom: 12 }}>Ã°Å¸Å½â€°</div>
 
         <h2
           id="vinni-update-title"
           style={{ color: '#d6aa4c', margin: '0 0 12px' }}
         >
-          NOVA VERSÃO DISPONÍVEL
+          NOVA VERSÃƒÆ’O DISPONÃƒÂVEL
         </h2>
 
         <p style={{ color: '#ccc', marginBottom: 8 }}>
-          Uma nova versão do VINNI VOICE está pronta!
+          Uma nova versÃƒÂ£o do VINNI VOICE estÃƒÂ¡ pronta!
         </p>
 
         <p style={{ color: '#d6aa4c', fontWeight: 'bold' }}>
-          Versão {update.version}
+          VersÃƒÂ£o {update.version}
         </p>
 
         {update.body && (
@@ -144,26 +164,13 @@ function UpdateNotice({
           </p>
         )}
 
-        {installing && (
+        {(installing || progressStatus) && (
           <div style={{ margin: '22px 0' }}>
-            <p>Baixando atualização... {progress}%</p>
-            <div
-              style={{
-                height: 8,
-                background: '#333',
-                borderRadius: 10,
-                overflow: 'hidden',
-              }}
-            >
-              <div
-                style={{
-                  width: `${progress}%`,
-                  height: '100%',
-                  background: '#d6aa4c',
-                  transition: 'width 0.2s',
-                }}
-              />
+            <p>{progressStatus || `Baixando atualizaÃƒÂ§ÃƒÂ£o... ${progress}%`}</p>
+            <div style={{ height: 8, background: '#333', borderRadius: 10, overflow: 'hidden' }}>
+              <div style={{ width: `${progress}%`, height: '100%', background: '#d6aa4c', transition: 'width 0.2s' }} />
             </div>
+            {progress > 0 && <small style={{ color: '#aaa' }}>{progress}%</small>}
           </div>
         )}
 
@@ -235,10 +242,11 @@ function App() {
   const [maxParticipants, setMaxParticipants] = useState(10)
   const [inviteCode, setInviteCode] = useState('')
   const [loadingRooms, setLoadingRooms] = useState(false)
-    // ATUALIZAÇÕES DO VINNI VOICE
-  const [availableUpdate, setAvailableUpdate] = useState<Update | null>(null)
+    // ATUALIZAÃƒâ€¡Ãƒâ€¢ES DO VINNI VOICE
+  const [availableUpdate, setAvailableUpdate] = useState<Update | AndroidUpdateInfo | null>(null)
   const [installingUpdate, setInstallingUpdate] = useState(false)
   const [updateProgress, setUpdateProgress] = useState(0)
+  const [updateProgressStatus, setUpdateProgressStatus] = useState('')
   const [updateError, setUpdateError] = useState('')
     // ESTADOS DO CHAT DA SALA
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
@@ -248,7 +256,7 @@ function App() {
   const [chatSending, setChatSending] = useState(false)
   const [chatSelectedFile, setChatSelectedFile] = useState<File | null>(null)
 const [chatPreviewUrl, setChatPreviewUrl] = useState<string | null>(null)
-// CRIA A PRÉVIA DO ANEXO ANTES DO ENVIO
+// CRIA A PRÃƒâ€°VIA DO ANEXO ANTES DO ENVIO
 useEffect(() => {
   if (!chatSelectedFile) {
     setChatPreviewUrl(null)
@@ -263,47 +271,126 @@ useEffect(() => {
   }
 }, [chatSelectedFile])
 
-  // VERIFICAR ATUALIZAÇÕES DO VINNI VOICE
+  // Recebe o progresso nativo do download Android.
   useEffect(() => {
-    if (!isTauri() || /Android/i.test(navigator.userAgent)) return
+    if (!isTauri() || !/Android/i.test(navigator.userAgent)) return
+
+    let disposed = false
+    let listener: { unregister: () => Promise<void> } | null = null
+
+    void addPluginListener<AndroidDownloadProgress>(
+      'screen-share',
+      'download-progress',
+      (event) => {
+        if (disposed) return
+        setUpdateProgress(Math.max(0, Math.min(100, event.progress)))
+        const downloadedMb = (event.downloadedBytes / (1024 * 1024)).toFixed(1)
+        setUpdateProgressStatus(
+          event.stage === 'verifying'
+            ? 'Download concluÃƒÂ­do. Verificando integridade e assinatura...'
+            : event.totalBytes > 0
+              ? `Baixando APK... ${event.progress}%`
+              : `Baixando APK... ${downloadedMb} MB`,
+        )
+      },
+    ).then((registered) => {
+      if (disposed) {
+        void registered.unregister()
+      } else {
+        listener = registered
+      }
+    }).catch((error) => {
+      console.error('NÃƒÂ£o foi possÃƒÂ­vel registrar o progresso do atualizador:', error)
+    })
+
+    return () => {
+      disposed = true
+      if (listener) void listener.unregister()
+    }
+  }, [])
+
+  // VERIFICAR ATUALIZAÃƒâ€¡Ãƒâ€¢ES: Android usa instalador nativo; desktop mantÃƒÂ©m Tauri Updater.
+  useEffect(() => {
+    if (!isTauri()) return
 
     let cancelled = false
 
     async function checkForUpdates() {
       try {
-        const update = await check()
+        if (/Android/i.test(navigator.userAgent)) {
+          const result = await invoke<{ updateAvailable: boolean; version: string; versionCode: number; apkUrl: string; sha256: string; notes?: string }>(
+            'plugin:screen-share|check_update',
+            { manifestUrl: ANDROID_UPDATE_MANIFEST_URL },
+          )
+          if (!cancelled && result.updateAvailable) {
+            setUpdateProgressStatus('')
+            setAvailableUpdate({
+              version: result.version,
+              body: result.notes || 'Melhorias e correÃƒÂ§ÃƒÂµes do VINNI VOICE.',
+              versionCode: result.versionCode,
+              apkUrl: result.apkUrl,
+              sha256: result.sha256,
+            })
+          }
+          return
+        }
 
+        const update = await check()
         if (cancelled) {
           await update?.close()
           return
         }
-
-        if (update) {
-          setAvailableUpdate(update)
-        }
+        if (update) setAvailableUpdate(update)
       } catch (error) {
-        console.error('Erro ao verificar atualizações:', error)
+        console.error('Erro ao verificar atualizaÃƒÂ§ÃƒÂµes:', error)
       }
     }
 
     void checkForUpdates()
+    return () => { cancelled = true }
+  }, [])
+
+  // Solicitar notificacoes Android sem bloquear as funcoes de voz.
+  useEffect(() => {
+    if (!isTauri() || !/Android/i.test(navigator.userAgent)) return
+
+    let cancelled = false
+
+    async function requestNotifications() {
+      try {
+        const result = await invoke<{ granted: boolean }>(
+          'plugin:screen-share|request_notification_permission'
+        )
+
+        if (!cancelled) {
+          console.info(
+            result.granted
+              ? 'Permissao de notificacoes concedida.'
+              : 'Permissao de notificacoes nao concedida.'
+          )
+        }
+      } catch (error) {
+        console.error('Erro ao solicitar notificacoes:', error)
+      }
+    }
+
+    void requestNotifications()
 
     return () => {
       cancelled = true
     }
   }, [])
-
   const chatFileInputRef = useRef<HTMLInputElement | null>(null)
   const chatMessagesEndRef = useRef<HTMLDivElement | null>(null)
 
-  // Estados da comunicação por voz
+  // Estados da comunicaÃƒÂ§ÃƒÂ£o por voz
   const liveKitRoomRef = useRef<Room | null>(null)
   const krispProcessorRef = useRef<any>(null)
   const krispTrackRef = useRef<any>(null)
   const [voiceStatus, setVoiceStatus] = useState('Desconectado')
   const [voiceError, setVoiceError] = useState('')
   const [isMicEnabled, setIsMicEnabled] = useState(false)
-  // TESTE DE RETORNO DO PRÓPRIO MICROFONE
+  // TESTE DE RETORNO DO PRÃƒâ€œPRIO MICROFONE
   const [isMicMonitoring, setIsMicMonitoring] = useState(false)
   const micMonitorRef = useRef<HTMLAudioElement | null>(null)
   const [noiseSuppressionEnabled, setNoiseSuppressionEnabled] = useState(
@@ -462,7 +549,7 @@ useEffect(() => {
 
       setRooms(roomsWithCounts)
     } catch (error: any) {
-      setMessage(error.message || 'Não foi possível carregar as salas.')
+      setMessage(error.message || 'NÃƒÂ£o foi possÃƒÂ­vel carregar as salas.')
     } finally {
       setLoadingRooms(false)
     }
@@ -476,7 +563,7 @@ useEffect(() => {
     }
   }, [user, loadRooms])
 
-  // Atualiza automaticamente quando alguém entra ou sai de uma sala.
+  // Atualiza automaticamente quando alguÃƒÂ©m entra ou sai de uma sala.
   useEffect(() => {
     if (!user) return
 
@@ -511,8 +598,8 @@ useEffect(() => {
     }
   }, [user, loadRooms])
 
-  // Registra presença somente enquanto o usuário estiver dentro da sala.
-  // O heartbeat renova a presença; registros antigos expiram após 45 segundos.
+  // Registra presenÃƒÂ§a somente enquanto o usuÃƒÂ¡rio estiver dentro da sala.
+  // O heartbeat renova a presenÃƒÂ§a; registros antigos expiram apÃƒÂ³s 45 segundos.
   useEffect(() => {
     if (!activeRoom || !user) return
 
@@ -535,7 +622,7 @@ useEffect(() => {
         )
 
       if (error && !cancelled) {
-        console.error('Erro ao atualizar presença:', error.message)
+        console.error('Erro ao atualizar presenÃƒÂ§a:', error.message)
       }
     }
 
@@ -597,7 +684,7 @@ useEffect(() => {
         setMessage('Login realizado com sucesso!')
       }
     } catch (error: any) {
-      setMessage(error.message || 'Não foi possível concluir a operação.')
+      setMessage(error.message || 'NÃƒÂ£o foi possÃƒÂ­vel concluir a operaÃƒÂ§ÃƒÂ£o.')
     } finally {
       setLoading(false)
     }
@@ -627,7 +714,7 @@ useEffect(() => {
       setMessage('Sala criada com sucesso!')
       await loadRooms()
     } catch (error: any) {
-      setMessage(error.message || 'Não foi possível criar a sala.')
+      setMessage(error.message || 'NÃƒÂ£o foi possÃƒÂ­vel criar a sala.')
     } finally {
       setLoading(false)
     }
@@ -638,7 +725,7 @@ useEffect(() => {
     setMessage('')
 
     if (!inviteCode.trim()) {
-      setMessage('Digite o código de convite.')
+      setMessage('Digite o cÃƒÂ³digo de convite.')
       return
     }
 
@@ -652,10 +739,10 @@ useEffect(() => {
       if (error) throw error
 
       setInviteCode('')
-      setMessage('Você entrou na sala com sucesso!')
+      setMessage('VocÃƒÂª entrou na sala com sucesso!')
       await loadRooms()
     } catch (error: any) {
-      setMessage(error.message || 'Não foi possível entrar na sala.')
+      setMessage(error.message || 'NÃƒÂ£o foi possÃƒÂ­vel entrar na sala.')
     } finally {
       setLoading(false)
     }
@@ -666,7 +753,7 @@ useEffect(() => {
     setMessage('')
   }
 
-  // Remove a presença no banco antes de fechar a sala.
+  // Remove a presenÃƒÂ§a no banco antes de fechar a sala.
   async function handleLeaveRoom() {
     if (!activeRoom || !user) return
 
@@ -682,7 +769,7 @@ useEffect(() => {
 
       if (error) throw error
     } catch (error: any) {
-      console.error('Erro ao remover presença:', error.message)
+      console.error('Erro ao remover presenÃƒÂ§a:', error.message)
     } finally {
       setActiveRoom(null)
       await loadRooms()
@@ -706,19 +793,19 @@ useEffect(() => {
 
       if (error) throw error
 
-      setMessage('Sala excluída com sucesso!')
+      setMessage('Sala excluÃƒÂ­da com sucesso!')
       await loadRooms()
     } catch (error: any) {
-      setMessage(error.message || 'Não foi possível excluir a sala.')
+      setMessage(error.message || 'NÃƒÂ£o foi possÃƒÂ­vel excluir a sala.')
     }
   }
 
   async function handleCopyCode(code: string) {
     try {
       await navigator.clipboard.writeText(code)
-      setMessage('Código copiado! Envie para seus amigos.')
+      setMessage('CÃƒÂ³digo copiado! Envie para seus amigos.')
     } catch {
-      setMessage(`Código da sala: ${code}`)
+      setMessage(`CÃƒÂ³digo da sala: ${code}`)
     }
   }
 
@@ -727,8 +814,8 @@ useEffect(() => {
     setMessage('')
 
     try {
-      // Sair da conta não remove o usuário das salas.
-      // Apenas fecha a sala aberta neste dispositivo e encerra a sessão.
+      // Sair da conta nÃƒÂ£o remove o usuÃƒÂ¡rio das salas.
+      // Apenas fecha a sala aberta neste dispositivo e encerra a sessÃƒÂ£o.
       setActiveRoom(null)
 
       const { error } = await supabase.auth.signOut()
@@ -740,7 +827,7 @@ useEffect(() => {
       setRooms([])
       setMessage('')
     } catch (error: any) {
-      setMessage(error.message || 'Não foi possível sair da conta.')
+      setMessage(error.message || 'NÃƒÂ£o foi possÃƒÂ­vel sair da conta.')
     } finally {
       setLoading(false)
     }
@@ -750,7 +837,7 @@ useEffect(() => {
     user?.user_metadata?.username ||
     user?.email?.split('@')[0] ||
     'Jogador'
-      // TRANSFORMA O CAMINHO DO ANEXO EM UM LINK TEMPORÁRIO
+      // TRANSFORMA O CAMINHO DO ANEXO EM UM LINK TEMPORÃƒÂRIO
   async function getChatAttachmentUrl(path: string | null) {
     if (!path) return null
 
@@ -790,7 +877,7 @@ useEffect(() => {
 
       if (error) {
         console.error('Erro ao carregar mensagens:', JSON.stringify(error, null, 2))
-        setChatError('Não foi possível carregar as mensagens.')
+        setChatError('NÃƒÂ£o foi possÃƒÂ­vel carregar as mensagens.')
         setChatLoading(false)
         return
       }
@@ -854,13 +941,13 @@ useEffect(() => {
     }
   }, [activeRoom?.id, user?.id])
 
-  // ROLA AUTOMATICAMENTE PARA A ÚLTIMA MENSAGEM
+  // ROLA AUTOMATICAMENTE PARA A ÃƒÅ¡LTIMA MENSAGEM
   useEffect(() => {
     chatMessagesEndRef.current?.scrollIntoView({
       behavior: 'smooth',
     })
   }, [chatMessages])
-    // ENVIA MENSAGENS, FOTOS E VÍDEOS
+    // ENVIA MENSAGENS, FOTOS E VÃƒÂDEOS
   async function handleSendChatMessage(
   event: FormEvent<HTMLFormElement>
 ) {
@@ -878,12 +965,12 @@ useEffect(() => {
       !file.type.startsWith('image/') &&
       !file.type.startsWith('video/')
     ) {
-      setChatError('Envie somente fotos ou vídeos.')
+      setChatError('Envie somente fotos ou vÃƒÂ­deos.')
       return
     }
 
     if (file.size > 50 * 1024 * 1024) {
-      setChatError('O arquivo deve ter no máximo 50 MB.')
+      setChatError('O arquivo deve ter no mÃƒÂ¡ximo 50 MB.')
       return
     }
   }
@@ -940,7 +1027,7 @@ useEffect(() => {
       JSON.stringify(error, null, 2)
     )
 
-    setChatError('Não foi possível enviar. Tente novamente.')
+    setChatError('NÃƒÂ£o foi possÃƒÂ­vel enviar. Tente novamente.')
   } finally {
     setChatSending(false)
   }
@@ -963,7 +1050,7 @@ useEffect(() => {
     )
   }
 
-  // Conecta automaticamente ao áudio ao abrir uma sala.
+  // Conecta automaticamente ao ÃƒÂ¡udio ao abrir uma sala.
   useEffect(() => {
     if (!activeRoom || !user) return
 
@@ -1034,7 +1121,7 @@ useEffect(() => {
         track.kind === Track.Kind.Video &&
         track.source === Track.Source.ScreenShare
       ) {
-        // O componente de vídeo faz o detach quando sai da tela.
+        // O componente de vÃƒÂ­deo faz o detach quando sai da tela.
         setScreenShares((current) =>
           current.filter((item) => item.track !== track),
         )
@@ -1098,7 +1185,7 @@ useEffect(() => {
 const accessToken = sessionData.session?.access_token
 
 if (!accessToken) {
-  throw new Error('Sua sessão expirou. Faça login novamente.')
+  throw new Error('Sua sessÃƒÂ£o expirou. FaÃƒÂ§a login novamente.')
 }
 
 const { data, error } = await supabase.functions.invoke(
@@ -1115,12 +1202,25 @@ const { data, error } = await supabase.functions.invoke(
         if (error) throw error
 
         if (!data?.token || !data?.serverUrl) {
-          throw new Error('O servidor não retornou os dados de conexão.')
+          throw new Error('O servidor nÃƒÂ£o retornou os dados de conexÃƒÂ£o.')
         }
 
         if (cancelled) return
 
         await liveRoom.connect(data.serverUrl, data.token)
+
+        // Inicia o serviÃƒÂ§o Android de chamada em primeiro plano.
+if (/Android/i.test(navigator.userAgent) && isTauri()) {
+  try {
+    await invoke('plugin:screen-share|start_voice_service')
+    console.log('VINNI: serviÃƒÂ§o de voz solicitado.')
+  } catch (serviceError) {
+    console.error(
+      'VINNI: nÃƒÂ£o foi possÃƒÂ­vel iniciar o serviÃƒÂ§o de voz:',
+      serviceError
+    )
+  }
+}
 
         if (cancelled) {
           await liveRoom.disconnect()
@@ -1132,7 +1232,7 @@ const { data, error } = await supabase.functions.invoke(
         updateVoiceParticipants(liveRoom)
       } catch (error: any) {
   let errorMessage =
-    error?.message || 'Não foi possível conectar ao áudio.'
+    error?.message || 'NÃƒÂ£o foi possÃƒÂ­vel conectar ao ÃƒÂ¡udio.'
 
   try {
     if (error?.context?.clone) {
@@ -1143,13 +1243,13 @@ const { data, error } = await supabase.functions.invoke(
       }
     }
   } catch {
-    // Mantém a mensagem original.
+    // MantÃƒÂ©m a mensagem original.
   }
 
   console.error('Erro detalhado do LiveKit:', error)
 
   if (!cancelled) {
-    setVoiceStatus('Erro na conexão')
+    setVoiceStatus('Erro na conexÃƒÂ£o')
     setVoiceError(errorMessage)
   }
 }
@@ -1171,16 +1271,24 @@ audioElements.clear()
 audioElementsByParticipant.clear()
 audioElementsByParticipantRef.current = new Map()
 
-// Limpa as referências do processador Krisp.
+// Limpa as referÃƒÂªncias do processador Krisp.
 krispProcessorRef.current = null
 krispTrackRef.current = null
+
+// Encerra o serviÃƒÂ§o Android ao finalizar a conexÃƒÂ£o.
+if (/Android/i.test(navigator.userAgent) && isTauri()) {
+  void invoke('plugin:screen-share|stop_voice_service')
+    .catch((error) => {
+      console.error('VINNI: erro ao encerrar serviÃƒÂ§o de voz:', error)
+    })
+}
 
 void liveRoom.disconnect()
     }
   }, [activeRoom?.id, user?.id])
 
        
-// Aplica o filtro avançado Krisp à faixa local do microfone.
+// Aplica o filtro avanÃƒÂ§ado Krisp ÃƒÂ  faixa local do microfone.
 async function applyKrispNoiseFilter(liveRoom: Room, enabled: boolean) {
   const publication = liveRoom.localParticipant.getTrackPublication(
     Track.Source.Microphone
@@ -1189,7 +1297,7 @@ async function applyKrispNoiseFilter(liveRoom: Room, enabled: boolean) {
   const audioTrack = publication?.track
 
   if (!audioTrack) {
-    throw new Error('Não foi possível localizar a faixa do microfone.')
+    throw new Error('NÃƒÂ£o foi possÃƒÂ­vel localizar a faixa do microfone.')
   }
 
   const {
@@ -1199,7 +1307,7 @@ async function applyKrispNoiseFilter(liveRoom: Room, enabled: boolean) {
 
   if (!isKrispNoiseFilterSupported()) {
     throw new Error(
-      'O filtro Krisp não é compatível com este ambiente.'
+      'O filtro Krisp nÃƒÂ£o ÃƒÂ© compatÃƒÂ­vel com este ambiente.'
     )
   }
 
@@ -1249,7 +1357,7 @@ async function handleToggleMicrophone() {
       }
     )
 
-    // Aplica o Krisp quando o microfone é ligado.
+    // Aplica o Krisp quando o microfone ÃƒÂ© ligado.
     if (nextState && noiseSuppressionEnabled) {
       try {
         await applyKrispNoiseFilter(liveRoom, true)
@@ -1258,7 +1366,7 @@ async function handleToggleMicrophone() {
 
         setVoiceError(
           filterError.message ||
-          'Não foi possível ativar o filtro Krisp.'
+          'NÃƒÂ£o foi possÃƒÂ­vel ativar o filtro Krisp.'
         )
       }
     }
@@ -1267,13 +1375,13 @@ async function handleToggleMicrophone() {
     updateVoiceParticipants(liveRoom)
   } catch (error: any) {
     setVoiceError(
-      error.message || 'Não foi possível acessar o microfone.'
+      error.message || 'NÃƒÂ£o foi possÃƒÂ­vel acessar o microfone.'
     )
   } finally {
     setMicLoading(false)
   }
 }
-// Inicia ou encerra o retorno de áudio do próprio microfone.
+// Inicia ou encerra o retorno de ÃƒÂ¡udio do prÃƒÂ³prio microfone.
 async function handleToggleMicMonitoring() {
   const liveRoom = liveKitRoomRef.current
 
@@ -1309,7 +1417,7 @@ async function handleToggleMicMonitoring() {
   )?.track
 
   if (!track) {
-    setVoiceError('Não foi possível localizar a faixa do microfone.')
+    setVoiceError('NÃƒÂ£o foi possÃƒÂ­vel localizar a faixa do microfone.')
     return
   }
 
@@ -1334,12 +1442,12 @@ async function handleToggleMicMonitoring() {
 
     setIsMicMonitoring(false)
     setVoiceError(
-      error.message || 'Não foi possível iniciar o teste de voz.'
+      error.message || 'NÃƒÂ£o foi possÃƒÂ­vel iniciar o teste de voz.'
     )
   }
 }
 
-// Encerra o retorno de áudio do próprio microfone.
+// Encerra o retorno de ÃƒÂ¡udio do prÃƒÂ³prio microfone.
 function stopMicMonitoring() {
   const audio = micMonitorRef.current
 
@@ -1362,7 +1470,7 @@ function stopMicMonitoring() {
   setIsMicMonitoring(false)
 }
 
-// Ativa ou desativa a supressão avançada de ruído.
+// Ativa ou desativa a supressÃƒÂ£o avanÃƒÂ§ada de ruÃƒÂ­do.
 async function handleNoiseSuppressionChange(enabled: boolean) {
   const liveRoom = liveKitRoomRef.current
   const wasMicEnabled = isMicEnabled
@@ -1394,14 +1502,14 @@ async function handleNoiseSuppressionChange(enabled: boolean) {
       krispProcessorRef.current = null
       krispTrackRef.current = null
 
-      // Cria uma nova faixa com as configurações atualizadas.
+      // Cria uma nova faixa com as configuraÃƒÂ§ÃƒÂµes atualizadas.
       await liveRoom.localParticipant.setMicrophoneEnabled(true, {
         noiseSuppression: enabled,
         echoCancellation: true,
         autoGainControl: true,
       })
 
-      // Aplica o Krisp se a supressão foi ativada.
+      // Aplica o Krisp se a supressÃƒÂ£o foi ativada.
       if (enabled) {
         await applyKrispNoiseFilter(liveRoom, true)
       }
@@ -1419,14 +1527,14 @@ async function handleNoiseSuppressionChange(enabled: boolean) {
   } catch (error: any) {
     setVoiceError(
       error.message ||
-      'Não foi possível alterar a supressão de ruído.'
+      'NÃƒÂ£o foi possÃƒÂ­vel alterar a supressÃƒÂ£o de ruÃƒÂ­do.'
     )
   } finally {
     setMicLoading(false)
   }
 }
 
-  // O Tauri Android usa MediaProjection nativo; navegador/Windows mantém o LiveKit Web.
+  // O Tauri Android usa MediaProjection nativo; navegador/Windows mantÃƒÂ©m o LiveKit Web.
   function isAndroidTauriApp() {
     return (
       typeof window !== 'undefined' &&
@@ -1441,7 +1549,7 @@ async function handleNoiseSuppressionChange(enabled: boolean) {
 
     const accessToken = sessionData.session?.access_token
     if (!accessToken) {
-      throw new Error('Sua sessão expirou. Faça login novamente.')
+      throw new Error('Sua sessÃƒÂ£o expirou. FaÃƒÂ§a login novamente.')
     }
 
     const permission = await invoke<{ authorized: boolean }>(
@@ -1449,7 +1557,7 @@ async function handleNoiseSuppressionChange(enabled: boolean) {
     )
 
     if (!permission?.authorized) {
-      throw new Error('Permissão de captura de tela não concedida.')
+      throw new Error('PermissÃƒÂ£o de captura de tela nÃƒÂ£o concedida.')
     }
 
     const { data, error } = await supabase.functions.invoke('livekit-token', {
@@ -1462,10 +1570,44 @@ async function handleNoiseSuppressionChange(enabled: boolean) {
       },
     })
 
-    if (error) throw error
-    if (!data?.token || !data?.serverUrl) {
-      throw new Error('O servidor não retornou o token de compartilhamento.')
+    
+if (error) {
+  let detail = error.message || 'Erro desconhecido'
+  let status = ''
+
+  try {
+    const response = error.context
+
+    if (response) {
+      status = `HTTP ${response.status}`
+
+      const body = await response.clone().text()
+
+      if (body) {
+        try {
+          const parsed = JSON.parse(body)
+          detail = parsed.error || parsed.message || body
+        } catch {
+          detail = body
+        }
+      }
     }
+  } catch (diagnosticError) {
+    console.error('Erro ao ler resposta Supabase:', diagnosticError)
+  }
+
+  console.error('[VINNI-SHARE] Falha ao gerar token:', {
+    status,
+    detail,
+  })
+
+  throw new Error(`Token de compartilhamento: ${status} - ${detail}`)
+}
+
+if (!data?.token || !data?.serverUrl) {
+  throw new Error('O servidor nÃƒÂ£o retornou o token de compartilhamento.')
+}
+
 
     const result = await invoke<{ started: boolean }>('plugin:screen-share|start', {
       serverUrl: data.serverUrl,
@@ -1473,7 +1615,7 @@ async function handleNoiseSuppressionChange(enabled: boolean) {
     })
 
     if (!result?.started) {
-      throw new Error('O Android não conseguiu iniciar a transmissão da tela.')
+      throw new Error('O Android nÃƒÂ£o conseguiu iniciar a transmissÃƒÂ£o da tela.')
     }
   }
 
@@ -1496,7 +1638,7 @@ async function handleNoiseSuppressionChange(enabled: boolean) {
           )
 
           if (!result?.stopped) {
-            throw new Error('O Android não conseguiu encerrar o compartilhamento.')
+            throw new Error('O Android nÃƒÂ£o conseguiu encerrar o compartilhamento.')
           }
 
           setIsScreenSharing(false)
@@ -1529,7 +1671,7 @@ async function handleNoiseSuppressionChange(enabled: boolean) {
         setVoiceError('Compartilhamento cancelado.')
       } else {
         setVoiceError(
-          error?.message || 'Não foi possível iniciar o compartilhamento de tela.'
+          error?.message || 'NÃƒÂ£o foi possÃƒÂ­vel iniciar o compartilhamento de tela.'
         )
       }
 
@@ -1538,7 +1680,7 @@ async function handleNoiseSuppressionChange(enabled: boolean) {
       setScreenShareLoading(false)
     }
   }
-    // Mantém as funções atualizadas para os atalhos globais.
+    // MantÃƒÂ©m as funÃƒÂ§ÃƒÂµes atualizadas para os atalhos globais.
   micToggleRef.current = handleToggleMicrophone
   screenToggleRef.current = handleToggleScreenShare
 
@@ -1589,7 +1731,7 @@ useEffect(() => {
   return () => {
     cancelled = true
 
-    // A remoção entra na fila, depois do registro anterior.
+    // A remoÃƒÂ§ÃƒÂ£o entra na fila, depois do registro anterior.
     shortcutQueueRef.current = shortcutQueueRef.current
       .then(async () => {
         await unregister(shortcuts).catch(console.error)
@@ -1615,31 +1757,59 @@ useEffect(() => {
   }
 
 
-  // ADIAR A ATUALIZAÇÃO
+  // ADIAR A ATUALIZAÃƒâ€¡ÃƒÆ’O
   async function handleLaterUpdate() {
-    if (availableUpdate) {
+    if (availableUpdate && 'close' in availableUpdate) {
       try {
         await availableUpdate.close()
       } catch (error) {
-        console.error('Erro ao fechar atualização:', error)
+        console.error('Erro ao fechar atualizaÃƒÂ§ÃƒÂ£o:', error)
       }
     }
-
     setAvailableUpdate(null)
+    setUpdateProgressStatus('')
+    setUpdateProgress(0)
   }
 
-  // INSTALAR A ATUALIZAÇÃO
+  // INSTALAR A ATUALIZAÃƒâ€¡ÃƒÆ’O
   async function handleInstallUpdate() {
     if (!availableUpdate || installingUpdate) return
 
     setInstallingUpdate(true)
     setUpdateProgress(0)
+    setUpdateProgressStatus('Iniciando atualizaÃƒÂ§ÃƒÂ£o...')
     setUpdateError('')
 
-    let downloaded = 0
-    let total = 0
-
     try {
+      if ('apkUrl' in availableUpdate) {
+        setUpdateProgressStatus('Preparando atualizaÃƒÂ§ÃƒÂ£o segura...')
+        const result = await invoke<{
+          permissionRequired?: boolean
+          installerOpened?: boolean
+          message?: string
+        }>('plugin:screen-share|install_update', {
+          apkUrl: availableUpdate.apkUrl,
+          sha256: availableUpdate.sha256,
+        })
+
+        if (result.permissionRequired) {
+          setUpdateProgressStatus('APK baixado e validado. Aguardando autorizaÃƒÂ§ÃƒÂ£o do Android.')
+          setUpdateError(result.message || 'Autorize a instalaÃƒÂ§ÃƒÂ£o desta origem e volte para tocar em ATUALIZAR AGORA.')
+        } else if (result.installerOpened) {
+          setUpdateProgress(100)
+          setUpdateProgressStatus('Instalador Android aberto. Confirme a atualizaÃƒÂ§ÃƒÂ£o para concluir.')
+          setUpdateError('')
+        } else {
+          setUpdateError(result.message || 'NÃƒÂ£o foi possÃƒÂ­vel abrir o instalador Android.')
+          setUpdateProgressStatus('')
+        }
+        setInstallingUpdate(false)
+        return
+      }
+
+      setUpdateProgressStatus('')
+      let downloaded = 0
+      let total = 0
       await availableUpdate.downloadAndInstall((event) => {
         if (event.event === 'Started') {
           total = event.data.contentLength ?? 0
@@ -1656,10 +1826,11 @@ useEffect(() => {
         }
       })
     } catch (error: any) {
-      console.error('Erro ao instalar atualização:', error)
+      console.error('Erro ao instalar atualizaÃƒÂ§ÃƒÂ£o:', error)
       setUpdateError(
-        error?.message || 'Não foi possível instalar a atualização.'
+        error?.message || 'NÃƒÂ£o foi possÃƒÂ­vel instalar a atualizaÃƒÂ§ÃƒÂ£o.'
       )
+      setUpdateProgressStatus('')
       setInstallingUpdate(false)
     }
   }
@@ -1669,6 +1840,7 @@ useEffect(() => {
     update={availableUpdate}
     installing={installingUpdate}
     progress={updateProgress}
+    progressStatus={updateProgressStatus}
     error={updateError}
     onLater={handleLaterUpdate}
     onInstall={handleInstallUpdate}
@@ -1684,7 +1856,7 @@ useEffect(() => {
             <div className="room-chat-logo">V</div>
             <div>
               <strong>VINNI VOICE</strong>
-              <small>COMUNICAÇÃO GAMER</small>
+              <small>COMUNICAÃƒâ€¡ÃƒÆ’O GAMER</small>
             </div>
           </div>
 
@@ -1698,7 +1870,7 @@ useEffect(() => {
             className="room-chat-back"
             onClick={handleLeaveRoom}
           >
-            ← VOLTAR
+            Ã¢â€ Â VOLTAR
           </button>
         </header>
 
@@ -1739,7 +1911,7 @@ useEffect(() => {
                         <div>
                           <strong>
                             {participant.name}
-                            {participant.isLocal ? ' (VOCÊ)' : ''}
+                            {participant.isLocal ? ' (VOCÃƒÅ )' : ''}
                           </strong>
                           <small>
                             {participant.isSpeaking
@@ -1752,7 +1924,7 @@ useEffect(() => {
                       </div>
 
                       <span className="room-chat-mic-status">
-                        {participant.isMicrophoneEnabled ? '🎙️' : '🔇'}
+                        {participant.isMicrophoneEnabled ? 'Ã°Å¸Å½â„¢Ã¯Â¸Â' : 'Ã°Å¸â€â€¡'}
                       </span>
 
                       {!participant.isLocal && (
@@ -1806,7 +1978,7 @@ useEffect(() => {
           : 'Ativar microfone'
       }
     >
-      {micLoading ? '⏳' : isMicEnabled ? '🎙️' : '🎙️❌'}
+      {micLoading ? 'Ã¢ÂÂ³' : isMicEnabled ? 'Ã°Å¸Å½â„¢Ã¯Â¸Â' : 'Ã°Å¸Å½â„¢Ã¯Â¸ÂÃ¢ÂÅ’'}
     </button>
 
     <button
@@ -1820,10 +1992,10 @@ useEffect(() => {
       disabled={voiceStatus !== 'Conectado' || screenShareLoading}
     >
       {screenShareLoading
-        ? '⏳ AGUARDE'
+        ? 'Ã¢ÂÂ³ AGUARDE'
         : isScreenSharing
-          ? '⏹ Parar'
-          : '🖥️ Compartilhar'}
+          ? 'Ã¢ÂÂ¹ Parar'
+          : 'Ã°Å¸â€“Â¥Ã¯Â¸Â Compartilhar'}
     </button>
 
     <button
@@ -1832,12 +2004,12 @@ useEffect(() => {
       onClick={handleToggleMicMonitoring}
       disabled={voiceStatus !== 'Conectado' || !isMicEnabled}
     >
-      {isMicMonitoring ? '⏹ PARAR TESTE' : '🎧 TESTAR MINHA VOZ'}
+      {isMicMonitoring ? 'Ã¢ÂÂ¹ PARAR TESTE' : 'Ã°Å¸Å½Â§ TESTAR MINHA VOZ'}
     </button>
   </div>
 
   <div className="noise-control-row">
-  <strong>SUPRESSOR DE RUÍDOS</strong>
+  <strong>SUPRESSOR DE RUÃƒÂDOS</strong>
 
   <label className="noise-compact-toggle">
     <input
@@ -1868,7 +2040,7 @@ useEffect(() => {
   )}
 </section>
 
-            {/* CÓDIGO DE CONVITE */}
+            {/* CÃƒâ€œDIGO DE CONVITE */}
             <section className="room-chat-card">
               <h2>CONVITE DA SALA</h2>
 
@@ -1893,7 +2065,7 @@ useEffect(() => {
                 <p>Converse com os jogadores da sua sala.</p>
               </div>
               <span className="room-chat-online-label">
-                ● SALA PRIVADA
+                Ã¢â€”Â SALA PRIVADA
               </span>
             </div>
 
@@ -1912,7 +2084,7 @@ useEffect(() => {
                     >
                       <div>
                         <span className="room-chat-live-dot" />
-                        <strong>{share.name} está compartilhando a tela</strong>
+                        <strong>{share.name} estÃƒÂ¡ compartilhando a tela</strong>
                       </div>
 
                       <button
@@ -1927,7 +2099,7 @@ useEffect(() => {
                           )
                         }
                       >
-                        {isWatching ? 'Fechar transmissão' : '▶ Assistir'}
+                        {isWatching ? 'Fechar transmissÃƒÂ£o' : 'Ã¢â€“Â¶ Assistir'}
                       </button>
 
                       {isWatching && (
@@ -1950,8 +2122,8 @@ useEffect(() => {
                 </div>
               ) : chatMessages.length === 0 ? (
                 <div className="room-chat-empty">
-                  <span>🎮</span>
-                  <strong>O chat está vazio</strong>
+                  <span>Ã°Å¸Å½Â®</span>
+                  <strong>O chat estÃƒÂ¡ vazio</strong>
                   <p>Envie a primeira mensagem para sua equipe!</p>
                 </div>
               ) : (
@@ -2023,7 +2195,7 @@ useEffect(() => {
 
             {/* EMOJIS */}
             <div className="room-chat-emojis">
-              {['😀', '😂', '🔥', '❤️', '👍', '👎', '🎮', '💀', '😎'].map(
+              {['Ã°Å¸Ëœâ‚¬', 'Ã°Å¸Ëœâ€š', 'Ã°Å¸â€Â¥', 'Ã¢ÂÂ¤Ã¯Â¸Â', 'Ã°Å¸â€˜Â', 'Ã°Å¸â€˜Å½', 'Ã°Å¸Å½Â®', 'Ã°Å¸â€™â‚¬', 'Ã°Å¸ËœÅ½'].map(
                 (emoji) => (
                   <button
                     type="button"
@@ -2038,7 +2210,7 @@ useEffect(() => {
               )}
             </div>
 
-            {/* PRÉVIA DO ANEXO */}
+            {/* PRÃƒâ€°VIA DO ANEXO */}
 {chatSelectedFile && chatPreviewUrl && (
   <div className="room-chat-attachment-preview">
     <div className="room-chat-preview-heading">
@@ -2046,7 +2218,7 @@ useEffect(() => {
         <strong>
           {chatSelectedFile.type.startsWith('image/')
             ? 'FOTO SELECIONADA'
-            : 'VÍDEO SELECIONADO'}
+            : 'VÃƒÂDEO SELECIONADO'}
         </strong>
 
         <small>{chatSelectedFile.name}</small>
@@ -2065,7 +2237,7 @@ useEffect(() => {
         title="Remover arquivo"
         disabled={chatSending}
       >
-        ✕
+        Ã¢Å“â€¢
       </button>
     </div>
 
@@ -2073,7 +2245,7 @@ useEffect(() => {
       <img
         className="room-chat-preview-image"
         src={chatPreviewUrl}
-        alt="Prévia da foto selecionada"
+        alt="PrÃƒÂ©via da foto selecionada"
       />
     ) : (
       <video
@@ -2106,13 +2278,13 @@ useEffect(() => {
         !file.type.startsWith('image/') &&
         !file.type.startsWith('video/')
       ) {
-        setChatError('Envie somente fotos ou vídeos.')
+        setChatError('Envie somente fotos ou vÃƒÂ­deos.')
         event.target.value = ''
         return
       }
 
       if (file.size > 50 * 1024 * 1024) {
-        setChatError('O arquivo deve ter no máximo 50 MB.')
+        setChatError('O arquivo deve ter no mÃƒÂ¡ximo 50 MB.')
         event.target.value = ''
         return
       }
@@ -2126,10 +2298,10 @@ useEffect(() => {
     type="button"
     className="room-chat-attach"
     onClick={() => chatFileInputRef.current?.click()}
-    title="Enviar foto ou vídeo"
+    title="Enviar foto ou vÃƒÂ­deo"
     disabled={chatSending}
   >
-    ＋
+    Ã¯Â¼â€¹
   </button>
 
   <input
@@ -2145,12 +2317,12 @@ useEffect(() => {
     className="room-chat-send"
     disabled={chatSending || (!chatText.trim() && !chatSelectedFile)}
   >
-    {chatSending ? '...' : '➤'}
+    {chatSending ? '...' : 'Ã¢Å¾Â¤'}
   </button>
 </form>
             <div className="room-chat-footer">
-              <span>🎙️ Áudio: {voiceStatus}</span>
-              <span>VINNI VOICE © 2026</span>
+              <span>Ã°Å¸Å½â„¢Ã¯Â¸Â ÃƒÂudio: {voiceStatus}</span>
+              <span>VINNI VOICE Ã‚Â© 2026</span>
             </div>
           </section>
         </div>
@@ -2184,7 +2356,7 @@ useEffect(() => {
       className="settings-button"
       onClick={() => setShowSettings(true)}
     >
-      CONFIGURAÇÕES
+      CONFIGURAÃƒâ€¡Ãƒâ€¢ES
     </button>
 
     {showSettings ? (
@@ -2192,7 +2364,7 @@ useEffect(() => {
         className="logout-button"
         onClick={() => setShowSettings(false)}
       >
-        ← VOLTAR
+        Ã¢â€ Â VOLTAR
       </button>
     ) : (
       <button
@@ -2212,14 +2384,14 @@ useEffect(() => {
     <div className="dashboard-heading">
       <div>
         <div className="hero-tag">PERSONALIZE SEU APLICATIVO</div>
-        <h1>CONFIGURAÇÕES</h1>
-        <p>Configure seus atalhos e suas preferências de áudio.</p>
+        <h1>CONFIGURAÃƒâ€¡Ãƒâ€¢ES</h1>
+        <p>Configure seus atalhos e suas preferÃƒÂªncias de ÃƒÂ¡udio.</p>
       </div>
     </div>
 
         <div className="settings-card">
       <h2>ATALHOS DO TECLADO</h2>
-      <p>Use atalhos para controlar suas funções durante o jogo.</p>
+      <p>Use atalhos para controlar suas funÃƒÂ§ÃƒÂµes durante o jogo.</p>
 
       <div className="settings-option">
         <div>
@@ -2262,17 +2434,17 @@ useEffect(() => {
             <section className="dashboard">
           <div className="dashboard-heading">
             <div>
-              <div className="hero-tag">CENTRAL DE COMUNICAÇÃO GAMER</div>
+              <div className="hero-tag">CENTRAL DE COMUNICAÃƒâ€¡ÃƒÆ’O GAMER</div>
 
               <h1>
-                OLÁ, <span>{displayName.toUpperCase()}</span>
+                OLÃƒÂ, <span>{displayName.toUpperCase()}</span>
               </h1>
 
-              <p>Prepare sua equipe. Sua próxima partida começa aqui.</p>
+              <p>Prepare sua equipe. Sua prÃƒÂ³xima partida comeÃƒÂ§a aqui.</p>
             </div>
 
             <div className="player-badge">
-              <span>♙</span>
+              <span>Ã¢â„¢â„¢</span>
               <div>
                 <strong>{displayName}</strong>
                 <small>JOGADOR ONLINE</small>
@@ -2283,13 +2455,13 @@ useEffect(() => {
           {message && (
             <div className="dashboard-message" role="status">
               {message}
-              <button onClick={() => setMessage('')}>×</button>
+              <button onClick={() => setMessage('')}>Ãƒâ€”</button>
             </div>
           )}
 
           <div className="room-actions">
             <section className="action-card">
-              <div className="action-icon">＋</div>
+              <div className="action-icon">Ã¯Â¼â€¹</div>
               <h2>CRIAR SALA</h2>
               <p>Crie uma sala privada e convide seus amigos.</p>
 
@@ -2326,7 +2498,7 @@ useEffect(() => {
                   disabled={loading}
                 >
                   {loading ? 'AGUARDE...' : 'CRIAR SALA'}
-                  <span>→</span>
+                  <span>Ã¢â€ â€™</span>
                 </button>
               </form>
 
@@ -2334,12 +2506,12 @@ useEffect(() => {
             </section>
 
             <section className="action-card">
-              <div className="action-icon">⌁</div>
+              <div className="action-icon">Ã¢Å’Â</div>
               <h2>ENTRAR EM UMA SALA</h2>
-              <p>Já recebeu um convite? Digite o código para entrar.</p>
+              <p>JÃƒÂ¡ recebeu um convite? Digite o cÃƒÂ³digo para entrar.</p>
 
               <form onSubmit={handleJoinRoom}>
-                <label htmlFor="inviteCode">CÓDIGO DE CONVITE</label>
+                <label htmlFor="inviteCode">CÃƒâ€œDIGO DE CONVITE</label>
 
                 <input
                   id="inviteCode"
@@ -2357,7 +2529,7 @@ useEffect(() => {
                   disabled={loading}
                 >
                   {loading ? 'AGUARDE...' : 'ENTRAR NA SALA'}
-                  <span>→</span>
+                  <span>Ã¢â€ â€™</span>
                 </button>
               </form>
 
@@ -2370,7 +2542,7 @@ useEffect(() => {
           <section className="rooms-section">
             <div className="section-heading">
               <div>
-                <div className="hero-tag">SUAS CONEXÕES</div>
+                <div className="hero-tag">SUAS CONEXÃƒâ€¢ES</div>
                 <h2>MINHAS SALAS</h2>
               </div>
 
@@ -2379,7 +2551,7 @@ useEffect(() => {
                 onClick={loadRooms}
                 disabled={loadingRooms}
               >
-                ↻ ATUALIZAR
+                Ã¢â€ Â» ATUALIZAR
               </button>
             </div>
 
@@ -2389,7 +2561,7 @@ useEffect(() => {
               </div>
             ) : rooms.length === 0 ? (
               <div className="empty-rooms">
-                <span>🎧</span>
+                <span>Ã°Å¸Å½Â§</span>
                 <strong>NENHUMA SALA POR ENQUANTO</strong>
                 <p>Crie sua primeira sala ou entre usando um convite.</p>
               </div>
@@ -2399,14 +2571,14 @@ useEffect(() => {
                   <article className="room-card" key={room.id}>
                     <div className="room-card-top">
                       <span className="room-symbol">V</span>
-                      <span className="room-private">🔒 PRIVADA</span>
+                      <span className="room-private">Ã°Å¸â€â€™ PRIVADA</span>
                     </div>
 
                     <h3>{room.name}</h3>
 
                     <div className="room-details">
                       <span>
-                        ♙ {room.membersCount}/{room.max_participants} PARTICIPANTES
+                        Ã¢â„¢â„¢ {room.membersCount}/{room.max_participants} PARTICIPANTES
                       </span>
 
                       <span>
@@ -2427,20 +2599,20 @@ useEffect(() => {
                       <strong>
                         {(room.onlineCount ?? 0) > 0
                           ? `${room.onlineCount} ONLINE`
-                          : 'NINGUÉM ONLINE'}
+                          : 'NINGUÃƒâ€°M ONLINE'}
                       </strong>
                     </div>
 
                     <div className="invite-code">
                       <div>
-                        <small>CÓDIGO DE CONVITE</small>
+                        <small>CÃƒâ€œDIGO DE CONVITE</small>
                         <strong>{room.invite_code}</strong>
                       </div>
 
                       <button
                         className="copy-button"
                         onClick={() => handleCopyCode(room.invite_code)}
-                        title="Copiar código"
+                        title="Copiar cÃƒÂ³digo"
                       >
                         COPIAR
                       </button>
@@ -2451,7 +2623,7 @@ useEffect(() => {
                       onClick={() => handleOpenRoom(room)}
                     >
                       ENTRAR NA SALA
-                      <span>→</span>
+                      <span>Ã¢â€ â€™</span>
                     </button>
 
                     {room.owner_id === user.id && (
@@ -2470,7 +2642,7 @@ useEffect(() => {
         </section>
 
         <footer className="footer">
-          <span>© 2026 VINNI VOICE</span>
+          <span>Ã‚Â© 2026 VINNI VOICE</span>
           <span>FEITO PARA JOGAR JUNTO.</span>
         </footer>
                   </>
@@ -2492,7 +2664,7 @@ useEffect(() => {
 
         <div className="online-status">
           <span className="status-dot" />
-          CONEXÃO ESTÁVEL
+          CONEXÃƒÆ’O ESTÃƒÂVEL
         </div>
       </header>
 
@@ -2513,15 +2685,15 @@ useEffect(() => {
 
           <div className="features">
             <div className="feature">
-              <span>🎙️</span>
+              <span>Ã°Å¸Å½â„¢Ã¯Â¸Â</span>
               <div>
                 <strong>Voz em tempo real</strong>
-                <small>Converse com seus amigos sem interrupções.</small>
+                <small>Converse com seus amigos sem interrupÃƒÂ§ÃƒÂµes.</small>
               </div>
             </div>
 
             <div className="feature">
-              <span>🖥️</span>
+              <span>Ã°Å¸â€“Â¥Ã¯Â¸Â</span>
               <div>
                 <strong>Compartilhamento de tela</strong>
                 <small>Mostre suas partidas para todo mundo.</small>
@@ -2529,10 +2701,10 @@ useEffect(() => {
             </div>
 
             <div className="feature">
-              <span>🔒</span>
+              <span>Ã°Å¸â€â€™</span>
               <div>
                 <strong>Salas privadas</strong>
-                <small>Entre apenas com quem você convidar.</small>
+                <small>Entre apenas com quem vocÃƒÂª convidar.</small>
               </div>
             </div>
           </div>
@@ -2554,7 +2726,7 @@ useEffect(() => {
           <form onSubmit={handleSubmit}>
             {isRegister && (
               <label>
-                NOME DE USUÁRIO
+                NOME DE USUÃƒÂRIO
 
                 <input
                   type="text"
@@ -2586,7 +2758,7 @@ useEffect(() => {
               <div className="password-field">
                 <input
                   type={showPassword ? 'text' : 'password'}
-                  placeholder="Mínimo de 8 caracteres"
+                  placeholder="MÃƒÂ­nimo de 8 caracteres"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   minLength={8}
@@ -2628,15 +2800,15 @@ useEffect(() => {
                 : isRegister
                   ? 'CRIAR MINHA CONTA'
                   : 'ENTRAR NO VINNI VOICE'}
-              <span>→</span>
+              <span>Ã¢â€ â€™</span>
             </button>
           </form>
 
           
 <div className="switch-mode">
   {isRegister
-    ? 'Já possui uma conta?'
-    : 'Ainda não tem uma conta?'}
+    ? 'JÃƒÂ¡ possui uma conta?'
+    : 'Ainda nÃƒÂ£o tem uma conta?'}
 
   <button
     onClick={() => {
@@ -2659,38 +2831,38 @@ useEffect(() => {
     target="_blank"
     rel="noopener noreferrer"
   >
-    <span>🖥️</span>
+    <span>Ã°Å¸â€“Â¥Ã¯Â¸Â</span>
     <span>
       <strong>BAIXAR PARA WINDOWS</strong>
       <small>Instalador para computador</small>
     </span>
-    <span className="download-arrow">↓</span>
+    <span className="download-arrow">Ã¢â€ â€œ</span>
   </a>
 
   <a
     className="download-app-button download-android"
-    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/download/v0.1.2/app-universal-release.apk"
+    href="https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/latest/download/VINNI-VOICE.apk"
     target="_blank"
     rel="noopener noreferrer"
   >
-    <span>📱</span>
+    <span>Ã°Å¸â€œÂ±</span>
     <span>
       <strong>BAIXAR PARA ANDROID</strong>
       <small>Aplicativo para celular</small>
     </span>
-    <span className="download-arrow">↓</span>
+    <span className="download-arrow">Ã¢â€ â€œ</span>
   </a>
 </div>
 
 <div className="card-footer">
-  VINNI VOICE · CONECTANDO AMIGOS
+  VINNI VOICE Ã‚Â· CONECTANDO AMIGOS
 </div>
 
         </div>
       </section>
 
       <footer className="footer">
-        <span>© 2026 VINNI VOICE</span>
+        <span>Ã‚Â© 2026 VINNI VOICE</span>
         <span>FEITO PARA JOGAR JUNTO.</span>
       </footer>
       
