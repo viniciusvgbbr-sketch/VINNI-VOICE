@@ -472,7 +472,7 @@ function playRoomSound(kind: 'join' | 'leave' | 'mic-on' | 'mic-off') {
     oscillator.type = 'sine'
     oscillator.frequency.setValueAtTime(frequency, startAt)
     gain.gain.setValueAtTime(0.0001, startAt)
-    gain.gain.exponentialRampToValueAtTime(0.105, startAt + 0.018)
+    gain.gain.exponentialRampToValueAtTime(0.210, startAt + 0.018)
     gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration)
     oscillator.connect(gain)
     gain.connect(context.destination)
