@@ -385,6 +385,7 @@ useEffect(() => {
 
   // Estados da comunicação por voz
   const liveKitRoomRef = useRef<Room | null>(null)
+  const uiSoundContextRef = useRef<AudioContext | null>(null)
   const krispProcessorRef = useRef<any>(null)
   const krispTrackRef = useRef<any>(null)
   const [voiceStatus, setVoiceStatus] = useState('Desconectado')
@@ -414,6 +415,71 @@ const [screenShortcut, setScreenShortcut] = useState(
 const micToggleRef = useRef<() => Promise<void>>(async () => {})
 const screenToggleRef = useRef<() => Promise<void>>(async () => {})
 const shortcutQueueRef = useRef<Promise<void>>(Promise.resolve())
+
+// Desbloqueia o audio do WebView/navegador no primeiro gesto do usuario.
+useEffect(() => {
+  const unlockAudio = () => {
+    try {
+      if (!uiSoundContextRef.current) {
+        uiSoundContextRef.current = new AudioContext()
+      }
+      if (uiSoundContextRef.current.state === 'suspended') {
+        void uiSoundContextRef.current.resume().catch((error) => {
+          console.warn('VINNI: nao foi possivel liberar os sons da sala:', error)
+        })
+      }
+    } catch (error) {
+      console.warn('VINNI: audio de interface indisponivel:', error)
+    }
+  }
+
+  window.addEventListener('pointerdown', unlockAudio, { passive: true })
+  window.addEventListener('touchstart', unlockAudio, { passive: true })
+  window.addEventListener('keydown', unlockAudio)
+
+  return () => {
+    window.removeEventListener('pointerdown', unlockAudio)
+    window.removeEventListener('touchstart', unlockAudio)
+    window.removeEventListener('keydown', unlockAudio)
+    const context = uiSoundContextRef.current
+    uiSoundContextRef.current = null
+    if (context && context.state !== 'closed') {
+      void context.close().catch(() => undefined)
+    }
+  }
+}, [])
+
+// Sons locais de interface: nunca sao publicados no microfone/LiveKit.
+function playRoomSound(kind: 'join' | 'leave' | 'mic-on' | 'mic-off') {
+  const context = uiSoundContextRef.current
+  if (!context || context.state !== 'running') return
+
+  const patterns: Record<typeof kind, number[]> = {
+    join: [587.33, 783.99],
+    leave: [783.99, 587.33],
+    'mic-on': [880],
+    'mic-off': [523.25],
+  }
+  const notes = patterns[kind]
+  const now = context.currentTime
+
+  notes.forEach((frequency, index) => {
+    const startAt = now + index * 0.095
+    const duration = kind === 'mic-on' || kind === 'mic-off' ? 0.105 : 0.12
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+
+    oscillator.type = 'sine'
+    oscillator.frequency.setValueAtTime(frequency, startAt)
+    gain.gain.setValueAtTime(0.0001, startAt)
+    gain.gain.exponentialRampToValueAtTime(0.105, startAt + 0.018)
+    gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration)
+    oscillator.connect(gain)
+    gain.connect(context.destination)
+    oscillator.start(startAt)
+    oscillator.stop(startAt + duration + 0.01)
+  })
+}
 
   const [screenShares, setScreenShares] = useState<ScreenShareItem[]>([])
   const [watchingScreenShareIds, setWatchingScreenShareIds] = useState<string[]>([])
@@ -1148,9 +1214,11 @@ useEffect(() => {
 
     liveRoom
       .on(RoomEvent.ParticipantConnected, () => {
+        playRoomSound('join')
         updateVoiceParticipants(liveRoom)
       })
       .on(RoomEvent.ParticipantDisconnected, () => {
+        playRoomSound('leave')
         updateVoiceParticipants(liveRoom)
       })
       .on(RoomEvent.ActiveSpeakersChanged, () => {
@@ -1372,6 +1440,7 @@ async function handleToggleMicrophone() {
     }
 
     setIsMicEnabled(nextState)
+    playRoomSound(nextState ? 'mic-on' : 'mic-off')
     updateVoiceParticipants(liveRoom)
   } catch (error: any) {
     setVoiceError(
