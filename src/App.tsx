@@ -14,6 +14,22 @@ import { Room, RoomEvent, Track } from 'livekit-client'
 import { addPluginListener, invoke, isTauri } from '@tauri-apps/api/core'
 import { supabase } from './supabase'
 import './App.css'
+import FriendsPage from './friends/FriendsPage'
+import { useFriendRequestsCount } from './friends/useFriendRequestsCount'
+import './friends/friends.css'
+import MessagesPage, { type DmOpenRequest } from './messages/MessagesPage'
+import DmToastView from './messages/DmToastView'
+import {
+  requestDmNotificationPermission,
+  useDmNotifications,
+} from './messages/useDmNotifications'
+import './messages/messages.css'
+import { usePresenceHeartbeat } from './presence/usePresenceHeartbeat'
+import { setPresenceOffline } from './presence/presenceApi'
+import { useRoomInvites } from './invites/useRoomInvites'
+import InviteToastView from './invites/InviteToastView'
+import type { RoomInvite } from './invites/invitesApi'
+import './invites/invites.css'
 
 const ANDROID_UPDATE_MANIFEST_URL =
   'https://github.com/viniciusvgbbr-sketch/VINNI-VOICE/releases/latest/download/android-update.json'
@@ -398,6 +414,14 @@ useEffect(() => {
   () => localStorage.getItem('vinni_noise_suppression') !== 'false'
 )
   const [showSettings, setShowSettings] = useState(false)
+  // Sistema de amigos (etapa 1)
+  const [showFriends, setShowFriends] = useState(false)
+  // Mensagens privadas (etapa 2)
+  const [showMessages, setShowMessages] = useState(false)
+  // Navegação dentro da sala sem encerrar a conexão de voz.
+  const [roomPanel, setRoomPanel] = useState<'friends' | 'messages' | null>(null)
+  const [dmOpenRequest, setDmOpenRequest] = useState<DmOpenRequest | null>(null)
+  const [activeDmConversationId, setActiveDmConversationId] = useState<string | null>(null)
   const [editingShortcut, setEditingShortcut] = useState<'mic' | 'screen' | null>(null)
   const [micLoading, setMicLoading] = useState(false)
   const [isScreenSharing, setIsScreenSharing] = useState(false)
@@ -487,6 +511,69 @@ function playRoomSound(kind: 'join' | 'leave' | 'mic-on' | 'mic-off') {
   const [participantVolumes, setParticipantVolumes] = useState<Record<string, number>>({})
   const participantVolumesRef = useRef<Record<string, number>>({})
   const audioElementsByParticipantRef = useRef<Map<string, Set<HTMLMediaElement>>>(new Map())
+  // Contador de solicitações de amizade recebidas (tempo real).
+  const incomingFriendRequests = useFriendRequestsCount(user?.id ?? null)
+  // Mensagens privadas: não lidas + avisos (silencioso dentro de uma sala de voz).
+  const dmNotifications = useDmNotifications({
+    userId: user?.id ?? null,
+    activeConversationId: showMessages ? activeDmConversationId : null,
+    silent: activeRoom !== null,
+  })
+  const { setOpenRequestHandler: setDmOpenHandler } = dmNotifications
+
+  // Etapa 3: presença global (heartbeat de 30s) e convites para salas.
+  usePresenceHeartbeat(user?.id ?? null)
+  const roomInvites = useRoomInvites({
+    userId: user?.id ?? null,
+    silent: activeRoom !== null,
+  })
+  const friendsBadgeCount = incomingFriendRequests + roomInvites.invites.length
+
+  // Aceitar convite: o servidor entra na sala (join_room_by_code) e o app abre a sala
+  // pelo fluxo existente (handleOpenRoom), sem alterar LiveKit nem salas.
+  async function handleRespondRoomInvite(invite: RoomInvite, accept: boolean) {
+    const result = await roomInvites.respond(invite.id, accept)
+    if (!accept || result?.status !== 'accepted') return
+
+    const roomId = result.room_id ?? invite.room_id
+    const { data: room, error } = await supabase
+      .from('rooms')
+      .select('id, name, invite_code, owner_id, created_at, max_participants')
+      .eq('id', roomId)
+      .maybeSingle()
+
+    if (error || !room) {
+      setMessage('Você entrou na sala. Abra-a em MINHAS SALAS.')
+      setShowFriends(false)
+      setShowMessages(false)
+      await loadRooms()
+      return
+    }
+
+    setShowSettings(false)
+    setShowFriends(false)
+    setShowMessages(false)
+    handleOpenRoom(room as RoomType)
+    void loadRooms()
+  }
+
+  function openMessages(friendId: string | null) {
+    requestDmNotificationPermission()
+    setShowSettings(false)
+    setShowFriends(false)
+    setDmOpenRequest(friendId ? { friendId, nonce: Date.now() } : null)
+    setShowMessages(true)
+  }
+
+  // Clique na notificação do sistema abre a conversa correspondente.
+  useEffect(() => {
+    setDmOpenHandler((_conversationId, senderId) => {
+      setShowSettings(false)
+      setShowFriends(false)
+      setDmOpenRequest({ friendId: senderId, nonce: Date.now() })
+      setShowMessages(true)
+    })
+  }, [setDmOpenHandler])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -628,6 +715,53 @@ useEffect(() => {
       setRooms([])
     }
   }, [user, loadRooms])
+
+  // Restaura a sala aberta após F5/recarregamento. A conexão LiveKit será
+  // recriada pelo efeito de voz; por segurança, o microfone volta desligado.
+  useEffect(() => {
+    if (!user?.id) return
+
+    let cancelled = false
+    const storageKey = `vinni_active_room_${user.id}`
+    const savedRoomId = localStorage.getItem(storageKey)
+    if (!savedRoomId) return
+
+    async function restoreActiveRoom() {
+      try {
+        const [{ data: room, error: roomError }, { data: membership, error: membershipError }] = await Promise.all([
+          supabase
+            .from('rooms')
+            .select('id, name, invite_code, owner_id, created_at, max_participants')
+            .eq('id', savedRoomId)
+            .maybeSingle(),
+          supabase
+            .from('room_members')
+            .select('id')
+            .eq('room_id', savedRoomId)
+            .eq('user_id', user.id)
+            .maybeSingle(),
+        ])
+
+        if (cancelled) return
+        if (roomError) throw roomError
+        if (membershipError) throw membershipError
+
+        if (!room || !membership) {
+          localStorage.removeItem(storageKey)
+          return
+        }
+
+        setActiveRoom(room as RoomType)
+        setMessage('Sala restaurada. Reconectando ao áudio...')
+      } catch (error) {
+        console.error('VINNI: não foi possível restaurar a sala anterior:', error)
+        localStorage.removeItem(storageKey)
+      }
+    }
+
+    void restoreActiveRoom()
+    return () => { cancelled = true }
+  }, [user?.id])
 
   // Atualiza automaticamente quando alguém entra ou sai de uma sala.
   useEffect(() => {
@@ -815,6 +949,10 @@ useEffect(() => {
   }
 
   function handleOpenRoom(room: RoomType) {
+    if (user?.id) {
+      localStorage.setItem(`vinni_active_room_${user.id}`, room.id)
+    }
+    setRoomPanel(null)
     setActiveRoom(room)
     setMessage('')
   }
@@ -822,6 +960,9 @@ useEffect(() => {
   // Remove a presença no banco antes de fechar a sala.
   async function handleLeaveRoom() {
     if (!activeRoom || !user) return
+
+    const confirmed = window.confirm(`Deseja realmente sair da sala ${activeRoom.name}?`)
+    if (!confirmed) return
 
     const roomId = activeRoom.id
     const userId = user.id
@@ -837,6 +978,8 @@ useEffect(() => {
     } catch (error: any) {
       console.error('Erro ao remover presença:', error.message)
     } finally {
+      if (user?.id) localStorage.removeItem(`vinni_active_room_${user.id}`)
+      setRoomPanel(null)
       setActiveRoom(null)
       await loadRooms()
     }
@@ -882,7 +1025,13 @@ useEffect(() => {
     try {
       // Sair da conta não remove o usuário das salas.
       // Apenas fecha a sala aberta neste dispositivo e encerra a sessão.
+      if (user?.id) localStorage.removeItem(`vinni_active_room_${user.id}`)
       setActiveRoom(null)
+      setRoomPanel(null)
+      setShowFriends(false)
+      setShowMessages(false)
+      setDmOpenRequest(null)
+      if (user?.id) await setPresenceOffline(user.id)
 
       const { error } = await supabase.auth.signOut()
 
@@ -1919,7 +2068,7 @@ useEffect(() => {
     // TELA INTERNA DA SALA - VINNI VOICE
   if (activeRoom) {
     return (
-      <main className="room-chat-shell">
+      <main className={`room-chat-shell${roomPanel ? ' room-panel-open' : ''}`}>
         <header className="room-chat-topbar">
           <div className="room-chat-brand">
             <div className="room-chat-logo">V</div>
@@ -1934,12 +2083,22 @@ useEffect(() => {
             {activeRoom.name}
           </div>
 
+          <nav className="room-chat-nav" aria-label="Navegação da sala">
+            <button type="button" onClick={() => setRoomPanel(roomPanel === 'friends' ? null : 'friends')} aria-pressed={roomPanel === 'friends'}>
+              AMIGOS{friendsBadgeCount > 0 ? ` (${friendsBadgeCount > 99 ? '99+' : friendsBadgeCount})` : ''}
+            </button>
+            <button type="button" onClick={() => setRoomPanel(roomPanel === 'messages' ? null : 'messages')} aria-pressed={roomPanel === 'messages'}>
+              MENSAGENS{dmNotifications.unreadCount > 0 ? ` (${dmNotifications.unreadCount > 99 ? '99+' : dmNotifications.unreadCount})` : ''}
+            </button>
+            {roomPanel && <button type="button" className="room-chat-nav-return" onClick={() => setRoomPanel(null)}>VOLTAR À SALA</button>}
+          </nav>
+
           <button
             type="button"
             className="room-chat-back"
             onClick={handleLeaveRoom}
           >
-            ← VOLTAR
+            SAIR DA SALA
           </button>
         </header>
 
@@ -2191,7 +2350,12 @@ useEffect(() => {
                 </div>
               ) : chatMessages.length === 0 ? (
                 <div className="room-chat-empty">
-                  <span>🎮</span>
+                  <span className="room-chat-empty-icon" aria-hidden="true">
+                    <svg viewBox="0 0 48 48" role="img">
+                      <path d="M15 16h18c5 0 8 3 9 8l2 10c.7 4-3.7 6.5-6.7 3.7l-6-5.7H16.7l-6 5.7C7.7 40.5 3.3 38 4 34l2-10c1-5 4-8 9-8Z" />
+                      <path d="M15 23v10M10 28h10M33 25h.1M37 30h.1" />
+                    </svg>
+                  </span>
                   <strong>O chat está vazio</strong>
                   <p>Envie a primeira mensagem para sua equipe!</p>
                 </div>
@@ -2370,7 +2534,9 @@ useEffect(() => {
     title="Enviar foto ou vídeo"
     disabled={chatSending}
   >
-    ï¼‹
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
   </button>
 
   <input
@@ -2394,7 +2560,37 @@ useEffect(() => {
               <span>VINNI VOICE © 2026</span>
             </div>
           </section>
+
+          <FriendsPage
+            compactSidebar
+            userId={user.id}
+            onOpenChat={(friendId) => { openMessages(friendId); setRoomPanel('messages') }}
+          />
         </div>
+
+        {roomPanel && (
+          <section className="room-chat-panel-view" aria-label={roomPanel === 'friends' ? 'Amigos' : 'Mensagens privadas'}>
+            {roomPanel === 'friends' ? (
+              <FriendsPage
+                userId={user.id}
+                onOpenChat={(friendId) => { openMessages(friendId); setRoomPanel('messages') }}
+                roomInvites={{
+                  invites: roomInvites.invites,
+                  busyId: roomInvites.busyId,
+                  now: roomInvites.now,
+                  onRespond: (invite, accept) => void handleRespondRoomInvite(invite, accept),
+                }}
+              />
+            ) : (
+              <MessagesPage
+                userId={user.id}
+                openRequest={dmOpenRequest}
+                onActiveConversationChange={setActiveDmConversationId}
+                onUnreadChanged={dmNotifications.refresh}
+              />
+            )}
+          </section>
+        )}
 
         {updateNotice}
       </main>
@@ -2422,16 +2618,58 @@ useEffect(() => {
     </div>
 
     <button
+      className="settings-button friends-button"
+      data-testid="topbar-friends-button"
+      onClick={() => {
+        setShowSettings(false)
+        setShowMessages(false)
+        setShowFriends(true)
+      }}
+    >
+      AMIGOS
+      {friendsBadgeCount > 0 && (
+        <span
+          className="vv-friends-badge"
+          data-testid="topbar-friends-badge"
+          aria-label={`${friendsBadgeCount} solicitações e convites pendentes`}
+        >
+          {friendsBadgeCount > 99 ? '99+' : friendsBadgeCount}
+        </span>
+      )}
+    </button>
+
+    <button
+      className="settings-button friends-button"
+      data-testid="topbar-messages-button"
+      onClick={() => openMessages(null)}
+    >
+      MENSAGENS
+      {dmNotifications.unreadCount > 0 && (
+        <span
+          className="vv-friends-badge"
+          data-testid="topbar-messages-badge"
+          aria-label={`${dmNotifications.unreadCount} mensagens não lidas`}
+        >
+          {dmNotifications.unreadCount > 99 ? '99+' : dmNotifications.unreadCount}
+        </span>
+      )}
+    </button>
+
+    <button
       className="settings-button"
       onClick={() => setShowSettings(true)}
     >
       CONFIGURAÇÕES
     </button>
 
-    {showSettings ? (
+    {showSettings || showFriends || showMessages ? (
       <button
         className="logout-button"
-        onClick={() => setShowSettings(false)}
+        onClick={() => {
+          setShowSettings(false)
+          setShowFriends(false)
+          setShowMessages(false)
+        }}
       >
         ← VOLTAR
       </button>
@@ -2498,6 +2736,24 @@ useEffect(() => {
     </div>
   </section>
 
+) : showMessages ? (
+  <MessagesPage
+    userId={user.id}
+    openRequest={dmOpenRequest}
+    onActiveConversationChange={setActiveDmConversationId}
+    onUnreadChanged={dmNotifications.refresh}
+  />
+) : showFriends ? (
+  <FriendsPage
+    userId={user.id}
+    onOpenChat={(friendId) => openMessages(friendId)}
+    roomInvites={{
+      invites: roomInvites.invites,
+      busyId: roomInvites.busyId,
+      now: roomInvites.now,
+      onRespond: (invite, accept) => void handleRespondRoomInvite(invite, accept),
+    }}
+  />
 ) : (
   <>
             <section className="dashboard">
@@ -2530,7 +2786,11 @@ useEffect(() => {
 
           <div className="room-actions">
             <section className="action-card">
-              <div className="action-icon">ï¼‹</div>
+              <div className="action-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </div>
               <h2>CRIAR SALA</h2>
               <p>Crie uma sala privada e convide seus amigos.</p>
 
@@ -2716,6 +2976,24 @@ useEffect(() => {
         </footer>
                   </>
         )}
+        <DmToastView
+          toast={dmNotifications.toast}
+          onOpen={(toast) => {
+            dmNotifications.dismissToast()
+            openMessages(toast.senderId)
+          }}
+          onClose={dmNotifications.dismissToast}
+        />
+        <InviteToastView
+          invite={roomInvites.toastInvite}
+          feedback={roomInvites.feedback}
+          busy={roomInvites.busyId !== null}
+          now={roomInvites.now}
+          onAccept={(invite) => void handleRespondRoomInvite(invite, true)}
+          onReject={(invite) => void handleRespondRoomInvite(invite, false)}
+          onClose={roomInvites.dismissToast}
+          onCloseFeedback={roomInvites.clearFeedback}
+        />
         {updateNotice}
       </main>
     )
