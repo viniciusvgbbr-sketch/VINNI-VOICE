@@ -1,0 +1,587 @@
+/* VINNI VOICE — Sistema de amigos (estilos isolados com prefixo vv-friends-) */
+
+.friends-button {
+  position: relative;
+}
+
+.vv-friends-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #fff;
+  color: #a80e19;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px #080808, 0 0 12px #ed202d90;
+  animation: vvFriendsPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes vvFriendsPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+
+@keyframes vvFriendsFade {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.vv-friends-page {
+  overflow-y: auto;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.vv-friends-page .dashboard-heading h1 {
+  color: #fff;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.vv-friends-page .dashboard-heading p {
+  color: #aaa;
+}
+
+.vv-friends-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.vv-friends-card {
+  padding: 24px;
+  background: linear-gradient(145deg, #171717, #101010);
+  border: 1px solid #ffffff18;
+  border-radius: 13px;
+  box-shadow: 0 15px 45px #00000045;
+  min-width: 0;
+  animation: vvFriendsFade 0.3s ease;
+}
+
+.vv-friends-card h2 {
+  font-family: 'Orbitron', sans-serif;
+  font-size: 14px;
+  letter-spacing: 1.5px;
+  color: #fff;
+  margin-bottom: 6px;
+}
+
+.vv-friends-card > p {
+  color: #999;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+
+.vv-friends-card-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.vv-friends-search {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.vv-friends-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 15px;
+  background: #0b0b0b;
+  border: 1px solid #ffffff20;
+  border-radius: 7px;
+  color: #fff;
+  font-size: 16px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.vv-friends-search input:focus {
+  border-color: #ed202d;
+  box-shadow: 0 0 0 3px #ed202d25;
+}
+
+.vv-friends-btn {
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+  transition: transform .15s, filter .2s, border-color .2s, background-color .2s;
+}
+
+.vv-friends-search .vv-friends-btn {
+  min-height: 46px;
+}
+
+.vv-friends-btn:not(:disabled):hover {
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+}
+
+.vv-friends-btn:not(:disabled):active {
+  transform: translateY(0);
+}
+
+.vv-friends-btn-primary {
+  background: linear-gradient(100deg, #ed202d, #ad101b);
+  border: 1px solid #ed202d;
+  color: #fff;
+}
+
+.vv-friends-btn-ghost {
+  background: #ffffff08;
+  border: 1px solid #ffffff25;
+  color: #ddd;
+}
+
+.vv-friends-btn-ghost:not(:disabled):hover {
+  border-color: #ed202d80;
+}
+
+.vv-friends-btn-danger {
+  background: transparent;
+  border: 1px solid #ed202d70;
+  color: #ff5a64;
+}
+
+.vv-friends-btn-danger:not(:disabled):hover {
+  background-color: #ed202d18;
+}
+
+.vv-friends-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  background: #0b0b0b;
+  border: 1px solid #ffffff14;
+  border-radius: 9px;
+  flex-wrap: wrap;
+}
+
+.vv-friends-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: #999;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px;
+  letter-spacing: 1px;
+  transition: color .2s, background-color .2s, border-color .2s;
+}
+
+.vv-friends-tab:hover {
+  color: #fff;
+}
+
+.vv-friends-tab.is-active {
+  background: linear-gradient(145deg, #f22b3925, #8c071025);
+  border-color: #ed202d80;
+  color: #fff;
+}
+
+.vv-friends-tab-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #ffffff12;
+  color: #ccc;
+  font-size: 9px;
+}
+
+.vv-friends-tab-count.is-alert {
+  background: #ed202d;
+  color: #fff;
+}
+
+.vv-friends-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.vv-friends-row {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 14px;
+  background: #0d0d0d;
+  border: 1px solid #ffffff12;
+  border-radius: 10px;
+  transition: border-color .2s, transform .2s;
+  animation: vvFriendsFade 0.25s ease;
+}
+
+.vv-friends-row:hover {
+  border-color: #ed202d60;
+  transform: translateX(2px);
+}
+
+.vv-friends-avatar {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: linear-gradient(145deg, #ed202d, #8c0710);
+  color: #fff;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.vv-friends-row-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vv-friends-row-info strong {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vv-friends-row-info small {
+  color: #858585;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.vv-friends-row-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.vv-friends-tag {
+  padding: 7px 11px;
+  border: 1px solid #ffffff20;
+  border-radius: 6px;
+  color: #aaa;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 9px;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+
+.vv-friends-empty {
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  background: #111;
+  border: 1px dashed #ffffff25;
+  border-radius: 12px;
+  color: #aaa;
+  padding: 22px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.vv-friends-empty span {
+  font-size: 28px;
+}
+
+.vv-friends-empty strong {
+  color: #fff;
+  font-size: 12px;
+}
+
+.vv-friends-empty p {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  /* Topo em duas linhas: marca em cima, botões embaixo */
+  main.app > .topbar:has(.friends-button) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+    padding: 10px 0;
+    min-height: 0 !important;
+    height: auto !important;
+    flex: 0 0 auto !important;
+  }
+
+  .topbar:has(.friends-button) .user-area {
+    width: 100%;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .topbar:has(.friends-button) .online-status {
+    margin-right: auto;
+  }
+
+  .topbar:has(.friends-button) .settings-button,
+  .topbar:has(.friends-button) .logout-button {
+    white-space: nowrap;
+  }
+
+  .vv-friends-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Android / telas pequenas */
+@media (max-width: 600px) {
+  .vv-friends-page {
+    padding-top: 22px;
+    padding-bottom: 30px;
+  }
+
+  .vv-friends-card {
+    padding: 16px;
+  }
+
+  .vv-friends-card-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vv-friends-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .vv-friends-tab {
+    flex: 1;
+    justify-content: center;
+    padding: 0 6px;
+    font-size: 9px;
+    gap: 5px;
+  }
+
+  .vv-friends-row {
+    flex-wrap: wrap;
+  }
+
+  .vv-friends-row-actions {
+    width: 100%;
+  }
+
+  .vv-friends-row-actions .vv-friends-btn {
+    flex: 1;
+  }
+
+  .topbar .friends-button,
+  .topbar:has(.friends-button) .settings-button,
+  .topbar:has(.friends-button) .logout-button {
+    padding: 8px 10px;
+    font-size: 9px;
+    white-space: nowrap;
+  }
+}
+
+
+/* VINNI VOICE — Amigos em painel lateral da sala: layout compacto */
+.room-chat-panel-view .vv-friends-page {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 14px 10px 22px;
+  overflow-x: hidden;
+}
+
+.room-chat-panel-view .vv-friends-page .dashboard-heading {
+  margin-bottom: 16px;
+  gap: 10px;
+}
+
+.room-chat-panel-view .vv-friends-page .dashboard-heading .hero-tag {
+  margin-bottom: 6px;
+  font-size: 9px;
+  letter-spacing: 1.5px;
+}
+
+.room-chat-panel-view .vv-friends-page .dashboard-heading h1 {
+  font-size: clamp(21px, 2vw, 29px);
+  letter-spacing: 1px;
+}
+
+.room-chat-panel-view .vv-friends-page .dashboard-heading p {
+  margin-top: 5px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.room-chat-panel-view .vv-friends-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+
+.room-chat-panel-view .vv-friends-card {
+  min-width: 0;
+  padding: 14px;
+  border-radius: 9px;
+  box-shadow: none;
+}
+
+.room-chat-panel-view .vv-friends-card h2 {
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.room-chat-panel-view .vv-friends-card > p {
+  margin-bottom: 10px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.room-chat-panel-view .vv-friends-search {
+  gap: 7px;
+}
+
+.room-chat-panel-view .vv-friends-search input {
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.room-chat-panel-view .vv-friends-search .vv-friends-btn {
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 9px;
+}
+
+.room-chat-panel-view .vv-friends-card-heading {
+  align-items: stretch;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.room-chat-panel-view .vv-friends-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  min-width: 0;
+}
+
+.room-chat-panel-view .vv-friends-tab {
+  min-width: 0;
+  min-height: 32px;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 5px;
+  font-size: 8px;
+  letter-spacing: .3px;
+}
+
+.room-chat-panel-view .vv-friends-tab-count {
+  min-width: 17px;
+  height: 17px;
+  padding: 0 3px;
+  font-size: 8px;
+}
+
+.room-chat-panel-view .vv-friends-card-heading > .refresh-button {
+  align-self: flex-start;
+  min-height: 30px;
+  padding: 6px 9px;
+  font-size: 8px;
+}
+
+.room-chat-panel-view .vv-friends-row {
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px;
+}
+
+.room-chat-panel-view .vv-friends-row-info {
+  flex: 1 1 calc(100% - 52px);
+}
+
+.room-chat-panel-view .vv-friends-row-info strong {
+  font-size: 14px;
+}
+
+.room-chat-panel-view .vv-friends-row-info small {
+  font-size: 9px;
+  letter-spacing: .4px;
+}
+
+.room-chat-panel-view .vv-friends-row-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  gap: 6px;
+}
+
+.room-chat-panel-view .vv-friends-row-actions .vv-friends-btn {
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 7px;
+  white-space: normal;
+  font-size: 8px;
+  letter-spacing: .3px;
+}
+
+.room-chat-panel-view .vv-friends-empty {
+  min-height: 105px;
+  padding: 14px;
+  font-size: 9px;
+}
+
+.room-chat-panel-view .vv-friends-empty span {
+  font-size: 22px;
+}
+
+.room-chat-panel-view .vv-friends-empty p {
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .room-chat-panel-view .vv-friends-page {
+    padding: 12px 8px 20px;
+  }
+
+  .room-chat-panel-view .vv-friends-card {
+    padding: 12px;
+  }
+
+  .room-chat-panel-view .vv-friends-row-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

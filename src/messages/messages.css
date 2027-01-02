@@ -1,0 +1,548 @@
+/* VINNI VOICE — Mensagens privadas (estilos isolados com prefixo vv-dm-)
+   Reaproveita .vv-friends-card, .vv-friends-btn e .vv-friends-avatar da etapa 1. */
+
+.vv-dm-page {
+  overflow-y: auto;
+}
+
+.vv-dm-page .dashboard-heading h1 {
+  color: #fff;
+  font-family: 'Orbitron', sans-serif;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.vv-dm-page .dashboard-heading p {
+  color: #aaa;
+}
+
+.vv-dm-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.vv-dm-sidebar,
+.vv-dm-chat {
+  display: flex;
+  flex-direction: column;
+  height: max(420px, calc(100vh - 340px));
+  min-height: 0;
+}
+
+.vv-dm-sidebar {
+  padding: 18px;
+}
+
+.vv-dm-sidebar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.vv-dm-sidebar-heading h2 {
+  margin: 0;
+}
+
+.vv-dm-new-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: #0b0b0b;
+  border: 1px solid #ed202d50;
+  border-radius: 10px;
+  max-height: 200px;
+  overflow-y: auto;
+  animation: vvFriendsFade 0.2s ease;
+}
+
+.vv-dm-friend-pick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 9px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #fff;
+  text-align: left;
+  transition: background-color .2s, border-color .2s;
+}
+
+.vv-dm-friend-pick:hover {
+  background: #ed202d15;
+  border-color: #ed202d50;
+}
+
+.vv-dm-friend-pick .vv-friends-avatar {
+  flex-basis: 32px;
+  width: 32px;
+  height: 32px;
+  font-size: 13px;
+}
+
+.vv-dm-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #71303a #111;
+}
+
+.vv-dm-conversation {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 11px;
+  background: #0d0d0d;
+  border: 1px solid #ffffff10;
+  border-radius: 10px;
+  color: #fff;
+  text-align: left;
+  transition: border-color .2s, background-color .2s, transform .2s;
+}
+
+.vv-dm-conversation:hover {
+  border-color: #ed202d60;
+  transform: translateX(2px);
+}
+
+.vv-dm-conversation.is-active {
+  background: linear-gradient(145deg, #f22b3920, #8c071020);
+  border-color: #ed202d90;
+}
+
+.vv-dm-conversation.is-unread .vv-dm-preview {
+  color: #fff;
+  font-weight: 700;
+}
+
+.vv-dm-conversation-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vv-dm-conversation-top,
+.vv-dm-conversation-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vv-dm-conversation-top strong {
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vv-dm-conversation-top small {
+  flex-shrink: 0;
+  color: #858585;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.vv-dm-preview {
+  color: #999;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vv-dm-unread {
+  flex-shrink: 0;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #ed202d;
+  color: #fff;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 9px;
+  font-weight: 800;
+  box-shadow: 0 0 10px #ed202d80;
+}
+
+.vv-dm-chat {
+  padding: 0;
+  overflow: hidden;
+}
+
+.vv-dm-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #ffffff12;
+  background: #0d0d0d;
+}
+
+.vv-dm-back {
+  display: none;
+  width: 36px;
+  height: 36px;
+  background: #ffffff08;
+  border: 1px solid #ffffff20;
+  border-radius: 7px;
+  color: #fff;
+  font-size: 16px;
+}
+
+.vv-dm-chat-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.vv-dm-chat-title strong {
+  color: #fff;
+  font-size: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vv-dm-chat-title small {
+  color: #ed202d;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.vv-dm-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #71303a #111;
+}
+
+.vv-dm-message-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.vv-dm-day {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0 8px;
+}
+
+.vv-dm-day span {
+  padding: 4px 10px;
+  border: 1px solid #ffffff15;
+  border-radius: 999px;
+  background: #111;
+  color: #858585;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 9px;
+  letter-spacing: 1px;
+}
+
+.vv-dm-message {
+  align-self: flex-start;
+  max-width: min(75%, 520px);
+  padding: 9px 13px 6px;
+  margin: 2px 0;
+  background: #1a1a1a;
+  border: 1px solid #ffffff14;
+  border-radius: 12px 12px 12px 4px;
+  animation: vvFriendsFade 0.2s ease;
+}
+
+.vv-dm-message.is-mine {
+  align-self: flex-end;
+  background: linear-gradient(135deg, #ed202d, #a80e19);
+  border-color: #ed202d;
+  border-radius: 12px 12px 4px 12px;
+}
+
+.vv-dm-message-body {
+  color: #fff;
+  font-size: 16px;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.vv-dm-message-meta {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  color: #ffffff90;
+  font-size: 11px;
+}
+
+.vv-dm-receipt {
+  font-size: 12px;
+  letter-spacing: -2px;
+  color: #ffffffa0;
+}
+
+.vv-dm-receipt.is-read {
+  color: #fff;
+  text-shadow: 0 0 6px #ffffffa0;
+}
+
+.vv-dm-seen {
+  align-self: flex-end;
+  margin: 2px 4px 6px;
+  color: #858585;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+.vv-dm-composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 1px solid #ffffff12;
+  background: #0d0d0d;
+}
+
+.vv-dm-composer textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  max-height: 140px;
+  padding: 12px 14px;
+  resize: none;
+  background: #080808;
+  border: 1px solid #ffffff20;
+  border-radius: 8px;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  transition: border-color .2s, box-shadow .2s;
+}
+
+.vv-dm-composer textarea:focus {
+  border-color: #ed202d;
+  box-shadow: 0 0 0 3px #ed202d25;
+}
+
+.vv-dm-composer .vv-friends-btn {
+  min-height: 46px;
+}
+
+.vv-dm-empty {
+  flex: 1;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: #aaa;
+  padding: 20px;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.vv-dm-empty.is-small {
+  min-height: 0;
+  padding: 10px;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+.vv-dm-empty span {
+  font-size: 28px;
+}
+
+.vv-dm-empty strong {
+  color: #fff;
+  font-size: 12px;
+}
+
+.vv-dm-empty p {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 14px;
+  letter-spacing: 0;
+}
+
+/* Aviso de nova mensagem (canto inferior direito) */
+.vv-dm-toast {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 9000;
+  width: min(360px, calc(100vw - 32px));
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  background: linear-gradient(145deg, #1a1a1a, #0f0f0f);
+  border: 1px solid #ed202d;
+  border-radius: 12px;
+  box-shadow: 0 18px 50px #000000a0, 0 0 22px #ed202d40;
+  color: #fff;
+  text-align: left;
+  animation: vvDmToastIn 0.28s cubic-bezier(.2, .9, .3, 1.2);
+}
+
+@keyframes vvDmToastIn {
+  from { opacity: 0; transform: translateY(16px) scale(.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.vv-dm-toast-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  padding: 0;
+}
+
+.vv-dm-toast-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vv-dm-toast-text small {
+  color: #ed202d;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.vv-dm-toast-text strong {
+  font-size: 16px;
+}
+
+.vv-dm-toast-text span {
+  color: #bbb;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vv-dm-toast-close {
+  background: transparent;
+  border: none;
+  color: #888;
+  font-size: 18px;
+  line-height: 1;
+  transition: color .2s;
+}
+
+.vv-dm-toast-close:hover {
+  color: #fff;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+  .vv-dm-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .vv-dm-page .vv-dm-chat {
+    display: none;
+  }
+
+  .vv-dm-page.has-active .vv-dm-sidebar {
+    display: none;
+  }
+
+  .vv-dm-page.has-active .vv-dm-chat {
+    display: flex;
+  }
+
+  .vv-dm-back {
+    display: grid;
+    place-items: center;
+  }
+
+  .vv-dm-sidebar,
+  .vv-dm-chat {
+    height: auto;
+    min-height: 50vh;
+  }
+
+  .vv-dm-chat {
+    height: calc(100vh - 320px);
+    min-height: 400px;
+  }
+}
+
+/* Android / telas pequenas */
+@media (max-width: 600px) {
+  .vv-dm-page.has-active .dashboard-heading {
+    display: none;
+  }
+
+  .vv-dm-chat {
+    height: calc(100dvh - 215px);
+    min-height: 340px;
+  }
+
+  .vv-dm-messages {
+    padding: 12px;
+  }
+
+  .vv-dm-message {
+    max-width: 85%;
+  }
+
+  .vv-dm-toast {
+    right: 16px;
+    bottom: 16px;
+  }
+}
+
+/* Etapa 3: botão de convite no cabeçalho do chat */
+.vv-dm-chat-title {
+  flex: 1;
+}
+
+.vv-dm-invite-button {
+  flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .vv-dm-chat-header {
+    flex-wrap: wrap;
+  }
+
+  .vv-dm-invite-button {
+    width: 100%;
+  }
+}

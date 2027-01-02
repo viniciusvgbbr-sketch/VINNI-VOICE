@@ -1,0 +1,276 @@
+/* VINNI VOICE — Presença e convites (etapa 3). Prefixos vv-presence- e vv-invite-. */
+
+/* ---------- Presença ---------- */
+.vv-presence-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+}
+
+.vv-presence-wrap .vv-presence-dot {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+}
+
+.vv-presence-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #5b5b5b;
+  border: 2px solid #0d0d0d;
+  transition: background-color .3s, box-shadow .3s;
+}
+
+.vv-presence-dot.is-online {
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e90;
+}
+
+.vv-presence-label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+}
+
+.vv-presence-text {
+  color: #858585;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+
+.vv-presence-text.is-online {
+  color: #22c55e;
+  font-weight: 700;
+}
+
+.vv-presence-activity {
+  max-width: 100%;
+  padding: 2px 8px;
+  border: 1px solid #ed202d70;
+  border-radius: 999px;
+  background: #ed202d15;
+  color: #ff7b83;
+  font-size: 11px;
+  letter-spacing: .5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Diálogo de convite ---------- */
+.vv-invite-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(3px);
+  animation: vvFriendsFade 0.2s ease;
+}
+
+.vv-invite-dialog {
+  width: min(460px, 100%);
+  max-height: min(600px, calc(100vh - 36px));
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  background: linear-gradient(145deg, #181818, #0f0f0f);
+  border: 1px solid #ed202d80;
+  border-radius: 14px;
+  box-shadow: 0 20px 70px #000000b0, 0 0 30px #ed202d30;
+}
+
+.vv-invite-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.vv-invite-dialog-header small {
+  color: #ed202d;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 10px;
+  letter-spacing: 3px;
+}
+
+.vv-invite-dialog-header h2 {
+  margin: 4px 0 0;
+  color: #fff;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 18px;
+  letter-spacing: 1px;
+  overflow-wrap: anywhere;
+}
+
+.vv-invite-dialog-hint {
+  color: #999;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+.vv-invite-dialog-feedback {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid #ed202d60;
+  border-radius: 8px;
+  background: #ed202d12;
+  color: #fff;
+  font-size: 14px;
+}
+
+.vv-invite-room-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.vv-invite-room {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px;
+  background: #0d0d0d;
+  border: 1px solid #ffffff12;
+  border-radius: 10px;
+  transition: border-color .2s;
+}
+
+.vv-invite-room:hover {
+  border-color: #ed202d60;
+}
+
+.vv-invite-room-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.vv-invite-room-info strong {
+  color: #fff;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vv-invite-room-info small {
+  color: #858585;
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+/* ---------- Aviso de convite ---------- */
+.vv-invite-toast {
+  position: fixed;
+  right: 22px;
+  bottom: 130px;
+  z-index: 9100;
+  width: min(380px, calc(100vw - 32px));
+  padding: 16px;
+  background: linear-gradient(145deg, #1c1c1c, #0f0f0f);
+  border: 1px solid #ed202d;
+  border-radius: 13px;
+  box-shadow: 0 18px 50px #000000b0, 0 0 26px #ed202d50;
+  color: #fff;
+  animation: vvDmToastIn 0.3s cubic-bezier(.2, .9, .3, 1.2);
+}
+
+.vv-invite-toast.is-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+}
+
+.vv-invite-toast-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.vv-invite-icon {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #ed202d, #8c0710);
+  font-size: 19px;
+  animation: vvFriendsPulse 1.6s ease-in-out infinite;
+}
+
+.vv-invite-toast-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vv-invite-toast-text small {
+  color: #ed202d;
+  font-family: 'Orbitron', sans-serif;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.vv-invite-toast-text strong {
+  font-size: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vv-invite-toast-text span {
+  color: #bbb;
+  font-size: 14px;
+}
+
+.vv-invite-toast-feedback {
+  margin-top: 10px;
+  color: #ff8b92;
+  font-size: 14px;
+}
+
+.vv-invite-toast-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.vv-invite-toast-actions .vv-friends-btn {
+  flex: 1;
+}
+
+/* ---------- Lista de convites na tela AMIGOS ---------- */
+.vv-invite-expiry {
+  color: #ff7b83;
+}
+
+@media (max-width: 600px) {
+  .vv-invite-toast {
+    right: 16px;
+    bottom: 110px;
+  }
+
+  .vv-invite-room {
+    flex-wrap: wrap;
+  }
+
+  .vv-invite-room .vv-friends-btn {
+    width: 100%;
+  }
+}
